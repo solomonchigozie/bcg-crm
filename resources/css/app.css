@@ -1,0 +1,47 @@
+@import 'tailwindcss';
+
+@theme {
+    --color-primary: #FF7A3D;
+    --color-primary-dark: #E9652D;
+    --color-primary-light: #FFF1EA;
+
+    --color-secondary: #0E7C7B;
+    --color-secondary-dark: #096564;
+    --color-secondary-light: #E8F5F5;
+
+    --color-accent: #1F2A2A;
+
+    --color-background: #FFFFFF;
+    --color-surface: #F8FAFA;
+    --color-surface-dark: #F1F5F5;
+
+    --color-border: #E5E7EB;
+    --color-border-dark: #D1D5DB;
+
+    --color-muted: #6B7280;
+    --color-muted-light: #9CA3AF;
+
+    --color-success: #16A34A;
+    --color-warning: #D97706;
+    --color-danger: #DC2626;
+    --color-info: #2563EB;
+}
+
+@layer base {
+    html {
+        font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    }
+
+    body {
+        background: var(--color-background);
+        color: var(--color-accent);
+    }
+
+    button,
+    a,
+    input,
+    select,
+    textarea {
+        -webkit-tap-highlight-color: transparent;
+    }
+}
