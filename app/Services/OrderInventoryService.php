@@ -64,4 +64,31 @@ class OrderInventoryService
             $lockedOrder->save();
         });
     }
+
+    /**
+     * Reconcile an edited order's reservation.
+     *
+     * The caller must update the order items before invoking this method.
+     * All operations participate in the surrounding database transaction.
+     */
+    public function reconcileForEdit(
+        Order $order,
+        ?int $locationId = null,
+    ): void {
+        DB::transaction(function () use ($order, $locationId) {
+            $lockedOrder = Order::query()
+                ->lockForUpdate()
+                ->findOrFail($order->id);
+
+            // Release outstanding reservations without changing physical stock.
+            $this->inventoryService->releaseOrderReservation($lockedOrder);
+
+            // Re-reserve against the order's current items.
+            // A supplied location restricts reservation to that location.
+            $this->inventoryService->reserveForOrder(
+                $lockedOrder,
+                $locationId,
+            );
+        });
+    }
 }

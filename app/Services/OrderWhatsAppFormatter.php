@@ -16,22 +16,23 @@ class OrderWhatsAppFormatter
         $customer = $order->customer;
 
         $lines = [
-            // '🚚 DELIVERY ORDER',
-            // '',
-            '🚚 Order: ' . $order->order_number,
+            '🚚 DELIVERY ORDER',
             '',
-            '👤 CUSTOMER',
+            'Order: ' . $order->order_number,
+            '',
+            // '👤 CUSTOMER',
             $this->line('Name', $customer?->name),
             $this->line('Phone', $customer?->phone),
+            $this->line('Whatsapp', $order?->whatsapp_number),
             $this->line('Email', $customer?->email),
             '',
-            '📍 DELIVERY',
+            // '📍 DELIVERY',
             $this->line('Address', $customer?->address),
             $this->line('City', $customer?->city),
             $this->line('State', $customer?->state),
             $this->line('Landmark', $customer?->landmark),
             '',
-            '📦 ORDER',
+            // '📦 ITEMS',
         ];
 
         foreach ($order->items as $item) {
@@ -42,7 +43,8 @@ class OrderWhatsAppFormatter
                 $lines[] = "🎁 {$productName} × {$quantity} — FREE";
             } else {
                 $price = '₦' . number_format((float) $item->total_price, 2);
-                $lines[] = "• {$productName} × {$quantity} — {$price}";
+                $lines[] = "Items: {$productName} × {$quantity} — {$price}";
+                // $lines[] = "📦• {$productName} × {$quantity} — {$price}";
             }
         }
 
@@ -55,9 +57,10 @@ class OrderWhatsAppFormatter
 
         $paymentMethod = $this->formatPaymentMethod($order->payment_method);
 
-        if ($paymentMethod) {
-            $lines[] = 'Payment: ' . $paymentMethod;
-        }
+        //SHOWS PAYMENT ON DELIVERY-- NOT NEEDED FOR NOW
+        // if ($paymentMethod) {
+        //     $lines[] = 'Payment: ' . $paymentMethod;
+        // }
 
         if ($order->delivery_fee > 0) {
             $lines[] = 'Delivery Fee: ₦' . number_format(
@@ -70,6 +73,9 @@ class OrderWhatsAppFormatter
             $lines[] = '';
             $lines[] = '📝 Note: ' . $order->notes;
         }
+
+        $lines[] = '';
+        $lines[] = 'Please proceed with delivery. Thank you!';
 
         return $this->cleanLines($lines);
     }

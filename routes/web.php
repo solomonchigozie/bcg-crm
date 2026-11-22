@@ -69,6 +69,10 @@ Route::middleware(['auth'])->group(function () {
         ->middleware('can:orders.view')
         ->name('orders.index');
 
+    Route::livewire('/orders/{order}/edit', 'orders.edit')
+    ->middleware('can:orders.update')
+    ->name('orders.edit');
+
     Route::livewire('/orders/dispatch-queue', 'orders.dispatch-queue')
         ->middleware('can:orders.view')
         ->name('orders.dispatch-queue');

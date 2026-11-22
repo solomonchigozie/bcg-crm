@@ -463,9 +463,11 @@ class InventoryService
         });
     }
 
-    public function reserveForOrder(Order $order): void
-    {
-        DB::transaction(function () use ($order) {
+    public function reserveForOrder(
+        Order $order,
+        ?int $locationId = null,
+    ): void {
+        DB::transaction(function () use ($order, $locationId) {
             $order = Order::query()
                 ->lockForUpdate()
                 ->findOrFail($order->id);
@@ -474,7 +476,7 @@ class InventoryService
 
             $requiredProducts = $order->items
                 ->groupBy('product_id')
-                ->map(fn ($items) => (int) $items->sum('quantity'));
+                ->map(fn($items) => (int) $items->sum('quantity'));
 
             $allocationsByProduct = OrderInventoryAllocation::query()
                 ->where('order_id', $order->id)
@@ -516,9 +518,13 @@ class InventoryService
                     ->with(['location', 'product'])
                     ->where('product_id', $productId)
                     ->where('quantity', '>', 0)
+                    ->when(
+                        $locationId !== null,
+                        fn($query) => $query->where('location_id', $locationId)
+                    )
                     ->lockForUpdate()
                     ->get()
-                    ->sortByDesc(fn (InventoryStock $stock) => (int) $stock->available_quantity);
+                    ->sortByDesc(fn(InventoryStock $stock) => (int) $stock->available_quantity);
 
                 foreach ($stocks as $stock) {
                     if ($remaining <= 0) {
@@ -631,7 +637,7 @@ class InventoryService
 
             $requiredByProduct = $order->items
                 ->groupBy('product_id')
-                ->map(fn ($items) => (int) $items->sum('quantity'));
+                ->map(fn($items) => (int) $items->sum('quantity'));
 
             $allocationsByProduct = $allocations->groupBy('product_id');
             $neededByProduct = [];
@@ -657,7 +663,7 @@ class InventoryService
                 if ($activeReserved < $needed) {
                     throw new RuntimeException(
                         "Insufficient active reservation for product ID {$productId}. " .
-                        "Reserved: {$activeReserved}; required: {$needed}."
+                            "Reserved: {$activeReserved}; required: {$needed}."
                     );
                 }
 
@@ -694,8 +700,10 @@ class InventoryService
                     );
                 }
 
-                if ((int) $stock->reserved_quantity < $consumeQuantity ||
-                    (int) $stock->quantity < $consumeQuantity) {
+                if (
+                    (int) $stock->reserved_quantity < $consumeQuantity ||
+                    (int) $stock->quantity < $consumeQuantity
+                ) {
                     throw new RuntimeException(
                         "Inventory quantity mismatch for product ID {$allocation->product_id}."
                     );

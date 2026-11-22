@@ -6,6 +6,11 @@ use Livewire\Attributes\Layout;
 use Livewire\WithPagination;
 use Livewire\Component;
 use App\Services\OrderWhatsAppFormatter;
+use App\Models\Customer;
+use App\Models\DeliveryAgent;
+use App\Models\OrderItem;
+use App\Models\Product;
+use App\Models\User;
 
 new
     #[Layout('components.layouts.app')]
@@ -20,6 +25,17 @@ new
         public string $dateFilter = '';
 
         public int $perPage = 20;
+        public string $productId = '';
+
+        public string $stateFilter = '';
+
+        public string $salesRepId = '';
+
+        public string $deliveryAgentId = '';
+
+        public string $dateFrom = '';
+
+        public string $dateTo = '';
 
         public function updatedSearch(): void
         {
@@ -33,6 +49,40 @@ new
 
         public function updatedDateFilter(): void
         {
+            if ($this->dateFilter !== 'custom') {
+                $this->reset(['dateFrom', 'dateTo']);
+            }
+
+            $this->resetPage();
+        }
+
+        public function updatedProductId(): void
+        {
+            $this->resetPage();
+        }
+
+        public function updatedStateFilter(): void
+        {
+            $this->resetPage();
+        }
+
+        public function updatedSalesRepId(): void
+        {
+            $this->resetPage();
+        }
+
+        public function updatedDeliveryAgentId(): void
+        {
+            $this->resetPage();
+        }
+
+        public function updatedDateFrom(): void
+        {
+            $this->resetPage();
+        }
+
+        public function updatedDateTo(): void
+        {
             $this->resetPage();
         }
 
@@ -42,6 +92,12 @@ new
                 'search',
                 'status',
                 'dateFilter',
+                'dateFrom',
+                'dateTo',
+                'productId',
+                'stateFilter',
+                'salesRepId',
+                'deliveryAgentId',
             ]);
 
             $this->resetPage();
@@ -82,58 +138,207 @@ new
             );
         }
 
+
+        private function applyOrderFilters($query, bool $includeStatus = true): void
+        {
+            // Search
+            $query->when($this->search !== '', function ($query) {
+                $search = trim($this->search);
+
+                $query->where(function ($query) use ($search) {
+                    $query
+                        ->where('order_number', 'like', "%{$search}%")
+                        ->orWhere('offer_name', 'like', "%{$search}%")
+                        ->orWhereHas('customer', function ($customerQuery) use ($search) {
+                            $customerQuery
+                                ->where('name', 'like', "%{$search}%")
+                                ->orWhere('phone', 'like', "%{$search}%");
+                        });
+                });
+            });
+
+            // Status: excluded when calculating status card counts
+            if ($includeStatus) {
+                $query->when($this->status !== '', function ($query) {
+                    $query->where('status', $this->status);
+                });
+            }
+
+            // Date filters
+            $query->when($this->dateFilter !== '', function ($query) {
+                switch ($this->dateFilter) {
+                    case 'today':
+                        $query->whereDate('created_at', today());
+                        break;
+
+                    case 'yesterday':
+                        $query->whereDate('created_at', today()->subDay());
+                        break;
+
+                    case '7_days':
+                        $query->where('created_at', '>=', now()->subDays(7));
+                        break;
+
+                    case 'this_week':
+                        $query->whereBetween('created_at', [
+                            now()->startOfWeek(),
+                            now()->endOfWeek(),
+                        ]);
+                        break;
+
+                    case 'last_week':
+                        $lastWeek = now()->subWeek();
+
+                        $query->whereBetween('created_at', [
+                            $lastWeek->startOfWeek(),
+                            $lastWeek->endOfWeek(),
+                        ]);
+                        break;
+
+                    case 'this_month':
+                        $query->whereBetween('created_at', [
+                            now()->startOfMonth(),
+                            now()->endOfMonth(),
+                        ]);
+                        break;
+
+                    case 'last_month':
+                        $lastMonth = now()->subMonth();
+
+                        $query->whereBetween('created_at', [
+                            $lastMonth->startOfMonth(),
+                            $lastMonth->endOfMonth(),
+                        ]);
+                        break;
+
+                    case 'this_year':
+                        $query->whereBetween('created_at', [
+                            now()->startOfYear(),
+                            now()->endOfYear(),
+                        ]);
+                        break;
+
+                    case 'custom':
+                        if ($this->dateFrom !== '') {
+                            $query->whereDate('created_at', '>=', $this->dateFrom);
+                        }
+
+                        if ($this->dateTo !== '') {
+                            $query->whereDate('created_at', '<=', $this->dateTo);
+                        }
+                        break;
+                }
+            });
+
+            // Exact product
+            $query->when($this->productId !== '', function ($query) {
+                $query->whereHas('items', function ($itemQuery) {
+                    $itemQuery->where('product_id', $this->productId);
+                });
+            });
+
+            // Customer state
+            $query->when($this->stateFilter !== '', function ($query) {
+                $query->whereHas('customer', function ($customerQuery) {
+                    $customerQuery->where('state', $this->stateFilter);
+                });
+            });
+
+            // Sales representative
+            $query->when($this->salesRepId !== '', function ($query) {
+                $query->where('assigned_user_id', $this->salesRepId);
+            });
+
+            // Delivery agent
+            $query->when($this->deliveryAgentId !== '', function ($query) {
+                $query->where('delivery_agent_id', $this->deliveryAgentId);
+            });
+        }
+
+
+
         public function render()
         {
-            $statusCounts = Order::query()
+            // Base query: only retrieve orders the current user is allowed to see.
+            $visibleOrders = Order::query()
                 ->when(
                     ! auth()->user()->can('orders.view_all'),
                     function ($query) {
                         $query->where('assigned_user_id', auth()->id());
                     }
-                )
+                );
+
+            // Status counts use every active filter EXCEPT the selected status.
+            $statusCountQuery = clone $visibleOrders;
+
+            $this->applyOrderFilters($statusCountQuery, false);
+
+            $statusCounts = $statusCountQuery
                 ->selectRaw('status, COUNT(*) as count')
                 ->groupBy('status')
                 ->pluck('count', 'status');
 
-            $orders = Order::query()
-                ->with([
-                    'customer',
-                    'offer',
-                    'assignedTo',
-                    'salesAssignedBy',
-                ])
-                ->when(
-                    ! auth()->user()->can('orders.view_all'),
-                    function ($query) {
-                        $query->where('assigned_user_id', auth()->id());
-                    }
-                )
-                ->when($this->search !== '', function ($query) {
-                    $search = trim($this->search);
+            // Only show filter options associated with visible orders.
+            $visibleOrderIds = (clone $visibleOrders)->select('id');
 
-                    $query->where(function ($query) use ($search) {
-                        $query
-                            ->where('order_number', 'like', "%{$search}%")
-                            ->orWhere('offer_name', 'like', "%{$search}%")
-                            ->orWhereHas('customer', function ($customerQuery) use ($search) {
-                                $customerQuery
-                                    ->where('name', 'like', "%{$search}%")
-                                    ->orWhere('phone', 'like', "%{$search}%");
-                            });
-                    });
-                })
-                ->when($this->status !== '', function ($query) {
-                    $query->where('status', $this->status);
-                })
-                ->when($this->dateFilter === 'today', function ($query) {
-                    $query->whereDate('created_at', today());
-                })
-                ->when($this->dateFilter === 'yesterday', function ($query) {
-                    $query->whereDate('created_at', today()->subDay());
-                })
-                ->when($this->dateFilter === '7_days', function ($query) {
-                    $query->where('created_at', '>=', now()->subDays(7));
-                })
+            $products = Product::query()
+                ->whereIn(
+                    'id',
+                    OrderItem::query()
+                        ->whereIn('order_id', clone $visibleOrderIds)
+                        ->whereNotNull('product_id')
+                        ->select('product_id')
+                        ->distinct()
+                )
+                ->orderBy('name')
+                ->get(['id', 'name', 'sku']);
+
+            $states = Customer::query()
+                ->whereIn(
+                    'id',
+                    (clone $visibleOrders)
+                        ->whereNotNull('customer_id')
+                        ->select('customer_id')
+                )
+                ->whereNotNull('state')
+                ->where('state', '!=', '')
+                ->distinct()
+                ->orderBy('state')
+                ->pluck('state');
+
+            $salesReps = User::query()
+                ->whereIn(
+                    'id',
+                    (clone $visibleOrders)
+                        ->whereNotNull('assigned_user_id')
+                        ->select('assigned_user_id')
+                        ->distinct()
+                )
+                ->orderBy('name')
+                ->get(['id', 'name']);
+
+            $deliveryAgents = DeliveryAgent::query()
+                ->whereIn(
+                    'id',
+                    (clone $visibleOrders)
+                        ->whereNotNull('delivery_agent_id')
+                        ->select('delivery_agent_id')
+                        ->distinct()
+                )
+                ->orderBy('name')
+                ->get(['id', 'name']);
+
+            // Main orders query uses the same filters, including status.
+            $orders = (clone $visibleOrders)->with([
+                'customer',
+                'offer',
+                'assignedTo',
+                'salesAssignedBy',
+            ]);
+
+            $this->applyOrderFilters($orders);
+
+            $orders = $orders
                 ->latest()
                 ->paginate($this->perPage);
 
@@ -141,8 +346,14 @@ new
                 'orders' => $orders,
                 'statuses' => OrderStatus::cases(),
                 'statusCounts' => $statusCounts,
+                'products' => $products,
+                'states' => $states,
+                'salesReps' => $salesReps,
+                'deliveryAgents' => $deliveryAgents,
             ]);
         }
+
+
 
         public function copyWhatsAppMessage(int $orderId): void
         {
@@ -194,21 +405,21 @@ new
             <a
                 href="{{ route('orders.import') }}"
                 wire:navigate
-                class="inline-flex items-center justify-center rounded-lg border border-border bg-white px-4 py-2.5 text-sm font-semibold text-accent shadow-sm transition hover:bg-surface">
+                class="inline-flex items-center justify-center rounded-lg border border-border bg-white px-3 py-1.5 text-sm font-semibold text-accent shadow-sm transition hover:bg-surface">
                 Import Orders
             </a>
 
             <a
                 href="{{ route('orders.create') }}"
                 wire:navigate
-                class="inline-flex items-center justify-center rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-dark">
+                class="inline-flex items-center justify-center rounded-lg bg-primary px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-dark">
                 + Add Order
             </a>
 
             @endcan
             <a
                 href="{{ route('dashboard') }}"
-                class="inline-flex items-center justify-center rounded-xl border border-border bg-white px-4 py-2.5 text-sm font-semibold text-accent transition hover:bg-surface">
+                class="inline-flex items-center justify-center rounded-xl border border-border bg-white px-3 py-1.5 text-sm font-semibold text-accent transition hover:bg-surface">
                 Dashboard
             </a>
         </div>
@@ -227,85 +438,76 @@ new
     </div>
     @endif
 
-    {{-- Status overview --}}
-    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
 
+    {{-- Status overview --}}
+    <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
+
+        @foreach ($statuses as $orderStatus)
         @php
-        $statusCards = [
-        [
-        'label' => 'New',
-        'value' => OrderStatus::NEW->value,
-        ],
-        [
-        'label' => 'Pending Confirmation',
-        'value' => OrderStatus::PENDING_CONFIRMATION->value,
-        ],
-        [
-        'label' => 'Confirmed',
-        'value' => OrderStatus::CONFIRMED->value,
-        ],
-        [
-        'label' => 'Out for Delivery',
-        'value' => OrderStatus::OUT_FOR_DELIVERY->value,
-        ],
-        [
-        'label' => 'Delivered-Not Remitted',
-        'value' => OrderStatus::DELIVERED_NOT_REMITTED->value,
-        ],
-        [
-        'label' => 'Delivered',
-        'value' => OrderStatus::DELIVERED->value,
-        ],
-        ];
+        $statusValue = $orderStatus->value;
+        $isActive = $status === $statusValue;
+        $count = $statusCounts[$statusValue] ?? 0;
         @endphp
 
-        @foreach ($statusCards as $card)
         <button
             type="button"
-            wire:click="$set('status', '{{ $card['value'] }}')"
-            class="rounded-2xl border border-border bg-white p-4 text-left transition hover:border-primary/40 hover:shadow-sm">
-            <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                {{ $card['label'] }}
-            </p>
+            wire:key="status-card-{{ $statusValue }}"
+            wire:click="$set('status', '{{ $statusValue }}')"
+            class="flex min-w-0 items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition
+                {{ $isActive
+                    ? 'border-primary bg-primary-light ring-1 ring-primary/20'
+                    : 'border-border bg-white hover:border-primary/40 hover:bg-surface' }}">
 
-            <p class="mt-2 text-2xl font-bold text-accent">
-                {{ $statusCounts[$card['value']] ?? 0 }}
-            </p>
+
+            <span class="min-w-0 text-xs font-semibold leading-tight
+                {{ $isActive ? 'text-primary-dark' : 'text-muted' }}">
+                {{ $orderStatus->label() }}
+            </span>
+            <span class="text-xs font-bold tabular-nums
+                {{ $isActive ? 'text-primary-dark' : 'text-accent' }}">
+                {{ $count }}
+            </span>
         </button>
         @endforeach
 
     </div>
 
+
+
     {{-- Filters --}}
     <div class="rounded-2xl border border-border bg-white p-4 shadow-sm">
 
-        <div class="grid gap-3 lg:grid-cols-[1fr_220px_180px_auto]">
+        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
 
             {{-- Search --}}
-            <div class="relative">
-                <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-                    <svg
-                        class="h-5 w-5 text-muted-light"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2">
-                        <circle cx="11" cy="11" r="8" />
-                        <path d="m21 21-4.35-4.35" />
-                    </svg>
-                </div>
-
+            <div class="xl:col-span-2">
                 <input
                     type="text"
                     wire:model.live.debounce.300ms="search"
                     placeholder="Search order number, customer or phone..."
-                    class="h-11 w-full rounded-xl border border-border bg-white pl-10 pr-4 text-sm text-accent outline-none transition placeholder:text-muted-light focus:border-primary focus:ring-2 focus:ring-primary/10" />
+                    class="h-11 w-full rounded-xl border border-border bg-white px-4 text-sm text-accent outline-none transition placeholder:text-muted-light focus:border-primary focus:ring-2 focus:ring-primary/10" />
             </div>
+
+            {{-- Date --}}
+            <select
+                wire:model.live="dateFilter"
+                class="h-11 rounded-xl border border-border bg-white px-3 text-sm text-accent outline-none focus:border-primary focus:ring-2 focus:ring-primary/10">
+                <option value="">All dates</option>
+                <option value="today">Today</option>
+                <option value="yesterday">Yesterday</option>
+                <option value="7_days">Past 7 days</option>
+                <option value="this_week">This week</option>
+                <option value="last_week">Last week</option>
+                <option value="this_month">This month</option>
+                <option value="last_month">Last month</option>
+                <option value="this_year">This year</option>
+                <option value="custom">Custom date range</option>
+            </select>
 
             {{-- Status --}}
             <select
                 wire:model.live="status"
-                class="h-11 rounded-xl border border-border bg-white px-3 text-sm text-accent outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/10">
+                class="h-11 rounded-xl border border-border bg-white px-3 text-sm text-accent outline-none focus:border-primary focus:ring-2 focus:ring-primary/10">
                 <option value="">All statuses</option>
 
                 @foreach ($statuses as $orderStatus)
@@ -315,79 +517,158 @@ new
                 @endforeach
             </select>
 
-            {{-- Date --}}
+            {{-- Product --}}
             <select
-                wire:model.live="dateFilter"
-                class="h-11 rounded-xl border border-border bg-white px-3 text-sm text-accent outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/10">
-                <option value="">All dates</option>
-                <option value="today">Today</option>
-                <option value="yesterday">Yesterday</option>
-                <option value="7_days">Last 7 days</option>
+                wire:model.live="productId"
+                class="h-11 rounded-xl border border-border bg-white px-3 text-sm text-accent outline-none focus:border-primary focus:ring-2 focus:ring-primary/10">
+                <option value="">All products</option>
+
+                @foreach ($products as $product)
+                <option value="{{ $product->id }}">
+                    {{ $product->name }}
+                    @if ($product->sku)
+                    ({{ $product->sku }})
+                    @endif
+                </option>
+                @endforeach
             </select>
 
-            {{-- Clear --}}
-            @if ($search || $status || $dateFilter)
+            {{-- Customer State --}}
+            <select
+                wire:model.live="stateFilter"
+                class="h-11 rounded-xl border border-border bg-white px-3 text-sm text-accent outline-none focus:border-primary focus:ring-2 focus:ring-primary/10">
+                <option value="">All states</option>
+
+                @foreach ($states as $state)
+                <option value="{{ $state }}">{{ $state }}</option>
+                @endforeach
+            </select>
+
+            {{-- Sales Rep --}}
+            <select
+                wire:model.live="salesRepId"
+                class="h-11 rounded-xl border border-border bg-white px-3 text-sm text-accent outline-none focus:border-primary focus:ring-2 focus:ring-primary/10">
+                <option value="">All sales reps</option>
+
+                @foreach ($salesReps as $salesRep)
+                <option value="{{ $salesRep->id }}">
+                    {{ $salesRep->name }}
+                </option>
+                @endforeach
+            </select>
+
+            {{-- Delivery Agent --}}
+            <select
+                wire:model.live="deliveryAgentId"
+                class="h-11 rounded-xl border border-border bg-white px-3 text-sm text-accent outline-none focus:border-primary focus:ring-2 focus:ring-primary/10">
+                <option value="">All delivery agents</option>
+
+                @foreach ($deliveryAgents as $agent)
+                <option value="{{ $agent->id }}">
+                    {{ $agent->name }}
+                </option>
+                @endforeach
+            </select>
+
+        </div>
+
+        {{-- Custom Date Range --}}
+        @if ($dateFilter === 'custom')
+        <div class="mt-3 grid gap-3 sm:grid-cols-2">
+
+            <div>
+                <label class="mb-1.5 block text-xs font-semibold text-muted">
+                    From date
+                </label>
+
+                <input
+                    type="date"
+                    wire:model.live="dateFrom"
+                    class="h-11 w-full rounded-xl border border-border bg-white px-3 text-sm text-accent outline-none focus:border-primary focus:ring-2 focus:ring-primary/10" />
+            </div>
+
+            <div>
+                <label class="mb-1.5 block text-xs font-semibold text-muted">
+                    To date
+                </label>
+
+                <input
+                    type="date"
+                    wire:model.live="dateTo"
+                    min="{{ $dateFrom ?: '' }}"
+                    class="h-11 w-full rounded-xl border border-border bg-white px-3 text-sm text-accent outline-none focus:border-primary focus:ring-2 focus:ring-primary/10" />
+            </div>
+
+        </div>
+        @endif
+
+        {{-- Active Filters / Clear --}}
+        @if (
+        $search ||
+        $status ||
+        $dateFilter ||
+        $productId ||
+        $stateFilter ||
+        $salesRepId ||
+        $deliveryAgentId
+        )
+        <div class="mt-3 flex justify-end border-t border-border pt-3">
+
             <button
                 type="button"
                 wire:click="clearFilters"
-                class="h-11 rounded-xl border border-border px-4 text-sm font-semibold text-muted transition hover:bg-surface hover:text-accent">
-                Clear
+                class="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold text-muted transition hover:bg-surface hover:text-accent">
+                Clear all filters
             </button>
-            @endif
 
         </div>
+        @endif
+
     </div>
+
 
     {{-- Orders table --}}
     <div class="overflow-hidden rounded-2xl border border-border bg-white shadow-sm">
 
         <div class="overflow-x-auto">
 
-            <table class="w-full min-w-[1000px]">
+            <table class="w-full min-w-[900px]">
+
 
                 <thead>
                     <tr class="border-b border-border bg-surface text-left">
-                        <th class="px-5 py-3.5 text-xs font-bold uppercase tracking-wide text-muted">
+                        <th class="px-3 py-2.5 text-[10px] font-bold uppercase tracking-wide text-muted">
                             Order
                         </th>
-
-                        <th class="px-5 py-3.5 text-xs font-bold uppercase tracking-wide text-muted">
+                        <th class="px-3 py-2.5 text-[10px] font-bold uppercase tracking-wide text-muted">
+                            Contact
+                        </th>
+                        <th class="px-3 py-2.5 text-[10px] font-bold uppercase tracking-wide text-muted">
                             Customer
                         </th>
-
-                        <th class="px-5 py-3.5 text-xs font-bold uppercase tracking-wide text-muted">
+                        <th class="px-3 py-2.5 text-[10px] font-bold uppercase tracking-wide text-muted">
                             Offer
                         </th>
-
-                        <!-- <th class="px-5 py-3.5 text-xs font-bold uppercase tracking-wide text-muted">
-                            Amount
-                        </th> -->
-
-                        <th class="px-5 py-3.5 text-xs font-bold uppercase tracking-wide text-muted">
+                        <th class="px-3 py-2.5 text-[10px] font-bold uppercase tracking-wide text-muted">
                             Status
                         </th>
-
-                        <th class="px-5 py-3.5 text-xs font-bold uppercase tracking-wide text-muted">
+                        <th class="px-3 py-2.5 text-[10px] font-bold uppercase tracking-wide text-muted">
                             Source
                         </th>
-
-                        <th class="px-5 py-3.5 text-xs font-bold uppercase tracking-wide text-muted">
-                            Sales Assignee
+                        <th class="px-3 py-2.5 text-[10px] font-bold uppercase tracking-wide text-muted">
+                            Sales Rep
                         </th>
-
-                        <!-- <th class="px-5 py-3.5 text-xs font-bold uppercase tracking-wide text-muted">
-                            Date
-                        </th> -->
-
-                        <th class="px-5 py-3.5 text-right text-xs font-bold uppercase tracking-wide text-muted">
-                            Action
+                        <th class="px-3 py-2.5 text-right text-[10px] font-bold uppercase tracking-wide text-muted">
+                            Actions
                         </th>
                     </tr>
                 </thead>
 
+
                 <tbody class="divide-y divide-border">
 
                     @forelse ($orders as $order)
+
 
                     @php
                     $statusClasses = match ($order->status) {
@@ -404,189 +685,193 @@ new
                     'cancelled' => 'bg-gray-100 text-gray-600',
                     default => 'bg-gray-100 text-gray-600',
                     };
+
+                    // Shorten order reference
+                    $orderNumber = $order->order_number;
+                    $shortOrderNumber = strlen($orderNumber) > 14
+                    ? substr($orderNumber, 0, 7) . '...' . substr($orderNumber, -4)
+                    : $orderNumber;
+
+                    // Normalize Nigerian phone number for WhatsApp and calling
+                    $phone = preg_replace('/\D/', '', $order->customer->phone ?? '');
+
+                    $whatsappPhone = str_starts_with($phone, '0')
+                    ? '234' . substr($phone, 1)
+                    : $phone;
+
+                    $editableStatuses = [
+                    'new',
+                    'pending_confirmation',
+                    'not_picking_calls',
+                    'switched_off',
+                    'rescheduled',
+                    'confirmed',
+                    'processing',
+                    'assigned',
+                    'out_for_delivery',
+                    'delivered_not_remitted',
+                    ];
+
+                    $canEditOrder = in_array($order->status, $editableStatuses, true);
                     @endphp
 
                     <tr class="transition hover:bg-surface/60">
 
+
                         {{-- Order --}}
-                        <td class="px-5 py-4">
+                        <td class="whitespace-nowrap px-3 py-2.5">
                             <a
                                 href="{{ route('orders.show', $order) }}"
-                                class="font-bold text-accent transition hover:text-primary-dark">
-                                {{ $order->order_number }}
+                                title="{{ $order->order_number }}"
+                                class="text-xs font-bold text-accent transition hover:text-primary-dark">
+                                {{ $shortOrderNumber }}
                             </a>
 
-                            <!-- <p class="mt-1 text-xs text-muted">
-                                #{{ $order->id }}
-                            </p> -->
-                            <p class="text-xs font-medium mt-1 text-muted">
-                                {{ $order->created_at->format('d M Y') }} {{ $order->created_at->format('h:i A') }}
+                            <p class="mt-0.5 text-[10px] text-muted">
+                                {{ $order->created_at->format('d M Y, h:i A') }}
                             </p>
+                        </td>
 
-                            <!-- <p class="mt-1 text-xs text-muted">
-                                {{ $order->created_at->format('h:i A') }}
-                            </p> -->
+                        {{-- Contact --}}
+                        <td class="whitespace-nowrap px-3 py-2.5">
+                            <div class="flex items-center gap-1.5">
+
+                                <a
+                                    href="tel:{{ $phone }}"
+                                    title="Call customer"
+                                    class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-border text-muted transition hover:border-secondary hover:bg-secondary-light hover:text-secondary">
+                                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M3 5a2 2 0 012-2h3.28a1 1 0 01.95.68l1.5 4.5a1 1 0 01-.5 1.16l-2.1 1.26a11 11 0 004.83 4.83l1.26-2.1a1 1 0 011.16-.5l4.5 1.5a1 1 0 01.68.95V19a2 2 0 01-2 2h-1C9.16 21 3 14.84 3 7V5z" />
+                                    </svg>
+                                </a>
+
+                                <a
+                                    href="https://wa.me/{{ $whatsappPhone }}"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title="Chat on WhatsApp"
+                                    class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-border text-green-600 transition hover:border-green-300 hover:bg-green-50">
+                                    <svg class="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 24 24">
+                                        <path d="M20.52 3.48A11.87 11.87 0 0012.05 0C5.45 0 .08 5.37.08 11.97c0 2.11.55 4.17 1.59 5.99L0 24l6.2-1.63a11.96 11.96 0 005.85 1.49h.01c6.6 0 11.97-5.37 11.97-11.97a11.9 11.9 0 00-3.51-8.41ZM12.06 21.8a9.9 9.9 0 01-5.04-1.38l-.36-.21-3.68.97.98-3.59-.23-.37a9.88 9.88 0 01-1.52-5.25c0-5.45 4.44-9.89 9.9-9.89a9.83 9.83 0 017 2.9 9.83 9.83 0 012.89 7c0 5.46-4.44 9.9-9.9 9.9Zm5.43-7.41c-.3-.15-1.77-.87-2.04-.97-.28-.1-.48-.15-.68.15-.2.3-.78.97-.96 1.17-.18.2-.35.22-.65.07-.3-.15-1.27-.47-2.42-1.5-.9-.8-1.51-1.78-1.69-2.08-.18-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.18.2-.3.3-.5.1-.2.05-.38-.03-.53-.07-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.28.3-1.04 1.02-1.04 2.49s1.07 2.88 1.22 3.08c.15.2 2.1 3.21 5.09 4.5.71.3 1.27.49 1.7.63.72.23 1.37.2 1.89.12.58-.09 1.77-.72 2.02-1.42.25-.7.18-1.3.18-1.42-.08-.13-.28-.2-.58-.35Z" />
+                                    </svg>
+                                </a>
+
+                            </div>
                         </td>
 
                         {{-- Customer --}}
-                        <td class="px-5 py-4">
-                            <p class="font-semibold text-accent">
+                        <td class="max-w-[160px] px-3 py-2.5">
+                            <p
+                                class="truncate text-xs font-semibold text-accent"
+                                title="{{ $order->customer->name }}">
                                 {{ $order->customer->name }}
                             </p>
 
-                            <p class="mt-1 text-xs text-muted">
-                                {{ $order->customer->phone }} | {{ $order->customer->state }}
+                            <p class="mt-0.5 truncate text-[10px] text-muted">
+                                {{ $order->customer->phone }} · {{ $order->customer->state }}
                             </p>
                         </td>
 
                         {{-- Offer --}}
-                        <td class="max-w-[240px] px-5 py-4">
-                            <p class="truncate text-sm font-medium text-accent">
+                        <td class="max-w-[180px] px-3 py-2.5">
+                            <p class="truncate text-xs font-medium text-accent" title="{{ $order->offer_name }}">
                                 {{ $order->offer_name }}
                             </p>
 
-                            @if ($order->offer)
-                            <!-- <p class="mt-1 text-xs text-muted">
-                                Offer #{{ $order->offer->id }}
-                            </p> -->
-                            @endif
-
-                            <p class="font-bold text-accent">
-                                ₦{{ number_format((float) $order->total_amount, 2) }}
+                            <p class="mt-0.5 text-xs font-bold text-accent">
+                                ₦{{ number_format((float) $order->total_amount, 0) }}
                             </p>
                         </td>
 
-                        {{-- Amount --}}
-                        <!-- <td class="px-5 py-4">
-                            <p class="font-bold text-accent">
-                                ₦{{ number_format((float) $order->total_amount, 2) }}
-                            </p>
-
-                            <p class="mt-1 text-xs text-muted">
-                                {{ ucwords(str_replace('_', ' ', $order->payment_status)) }}
-                            </p>
-                        </td> -->
-
                         {{-- Status --}}
-                        <td class="px-5 py-4">
-                            <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-bold {{ $statusClasses }}">
+                        <td class="whitespace-nowrap px-3 py-2.5">
+                            <span class="inline-flex rounded-full px-2 py-1 text-[10px] font-bold {{ $statusClasses }}">
                                 {{ $order->statusLabel() }}
                             </span>
                         </td>
 
                         {{-- Source --}}
-                        <td class="px-5 py-4">
-                            <span class="text-sm font-medium text-accent">
+                        <td class="whitespace-nowrap px-3 py-2.5">
+                            <span class="text-xs font-medium text-accent">
                                 {{ $order->source ?: 'Direct' }}
                             </span>
                         </td>
 
-                        {{-- Sales Assignee --}}
-                        <td class="px-5 py-4">
-
+                        {{-- Sales Rep --}}
+                        <td class="px-3 py-2.5">
                             @if ($order->assignedTo)
+                            <p class="max-w-[120px] truncate text-xs font-semibold text-accent"
+                                title="{{ $order->assignedTo->name }}">
+                                {{ $order->assignedTo->name }}
+                            </p>
 
-                            <div class="flex items-center gap-2">
-
-                                <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-light text-xs font-bold text-primary-dark">
-                                    {{ strtoupper(substr($order->assignedTo->name, 0, 1)) }}
-                                </div>
-
-                                <div class="min-w-0">
-                                    <p class="truncate text-sm font-semibold text-accent">
-                                        {{ $order->assignedTo->name }}
-                                    </p>
-
-                                    @if ($order->sales_assigned_by)
-                                    <p class="mt-0.5 text-[11px] text-muted">
-                                        Manual
-                                    </p>
-                                    @else
-                                    <p class="mt-0.5 text-[11px] text-muted">
-                                        Automatic
-                                    </p>
-                                    @endif
-                                </div>
-
-                            </div>
-
+                            <p class="mt-0.5 text-[10px] text-muted">
+                                {{ $order->sales_assigned_by ? 'Manual' : 'Automatic' }}
+                            </p>
                             @else
-
-                            <span class="inline-flex rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-500">
+                            <span class="text-[10px] font-semibold text-muted">
                                 Unassigned
                             </span>
-
                             @endif
-
                         </td>
 
-                        {{-- Date --}}
-                        <!-- <td class="px-5 py-4">
-                            <p class="text-sm font-medium text-accent">
-                                {{ $order->created_at->format('d M Y') }}
-                            </p>
+                        {{-- Actions --}}
+                        <td class="whitespace-nowrap px-3 py-2.5 text-right">
+                            <div class="flex items-center justify-end gap-1.5">
 
-                            <p class="mt-1 text-xs text-muted">
-                                {{ $order->created_at->format('h:i A') }}
-                            </p>
-                        </td> -->
-
-                        {{-- Action --}}
-                        <td class="px-5 py-4 text-right">
-                            <div class="flex items-center justify-end gap-2">
+                                {{-- Copy WhatsApp order details --}}
                                 <button
                                     type="button"
                                     wire:click="copyWhatsAppMessage({{ $order->id }})"
-                                    title="Copy order for WhatsApp"
-                                    class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600 transition hover:border-secondary hover:bg-secondary-light hover:text-secondary">
-                                    <svg
-                                        class="h-4 w-4 text-green-500"
-                                        viewBox="0 0 24 24"
-                                        fill="currentColor"
-                                        xmlns="http://www.w3.org/2000/svg">
-                                        <path
-                                            d="M20.52 3.48A11.87 11.87 0 0 0 12.05 0C5.45 0 .08 5.37.08 11.97c0 2.11.55 4.17 1.59 5.99L0 24l6.2-1.63a11.96 11.96 0 0 0 5.85 1.49h.01c6.6 0 11.97-5.37 11.97-11.97a11.9 11.9 0 0 0-3.51-8.41ZM12.06 21.8a9.9 9.9 0 0 1-5.04-1.38l-.36-.21-3.68.97.98-3.59-.23-.37a9.88 9.88 0 0 1-1.52-5.25c0-5.45 4.44-9.89 9.9-9.89a9.83 9.83 0 0 1 7 2.9 9.83 9.83 0 0 1 2.89 7c0 5.46-4.44 9.9-9.9 9.9Zm5.43-7.41c-.3-.15-1.77-.87-2.04-.97-.28-.1-.48-.15-.68.15-.2.3-.78.97-.96 1.17-.18.2-.35.22-.65.07-.3-.15-1.27-.47-2.42-1.5-.9-.8-1.51-1.78-1.69-2.08-.18-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.18.2-.3.3-.5.1-.2.05-.38-.03-.53-.07-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.28.3-1.04 1.02-1.04 2.49s1.07 2.88 1.22 3.08c.15.2 2.1 3.21 5.09 4.5.71.3 1.27.49 1.7.63.72.23 1.37.2 1.89.12.58-.09 1.77-.72 2.02-1.42.25-.7.25-1.3.18-1.42-.08-.13-.28-.2-.58-.35Z" />
+                                    title="Copy order details"
+                                    class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-border text-muted transition hover:border-primary hover:bg-primary-light hover:text-primary">
+                                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <rect x="8" y="8" width="13" height="13" rx="2"
+                                            stroke-width="2" />
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M16 8V5a2 2 0 00-2-2H5a2 2 0 00-2 2v9a2 2 0 002 2h3" />
                                     </svg>
-
                                 </button>
 
+                                {{-- Edit order --}}
+                                @can('orders.update')
+                                @if ($canEditOrder)
+                                <a
+                                    href="{{ route('orders.edit', $order) }}"
+                                    title="Edit order"
+                                    class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-border text-muted transition hover:border-secondary hover:bg-secondary-light hover:text-secondary">
+                                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M12 20h9M16.5 3.5a2.12 2.12 0 013 3L8 18l-4 1 1-4 11.5-11.5z" />
+                                    </svg>
+                                </a>
+                                @endif
+                                @endcan
+
+                                {{-- View order --}}
                                 <a
                                     href="{{ route('orders.show', $order) }}"
-                                    class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600 transition hover:border-primary hover:bg-primary-light hover:text-primary"
-                                    title="View order">
-                                    <svg
-                                        class="h-4 w-4"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        viewBox="0 0 24 24">
-                                        <path
-                                            stroke-linecap="round"
-                                            stroke-linejoin="round"
-                                            stroke-width="2"
+                                    title="View order"
+                                    class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-border text-muted transition hover:border-primary hover:bg-primary-light hover:text-primary">
+                                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                             d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                        <path
-                                            stroke-linecap="round"
-                                            stroke-linejoin="round"
-                                            stroke-width="2"
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                             d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
                                     </svg>
                                 </a>
+
                             </div>
-
-                            <!-- <a
-                                href="{{ route('orders.show', $order) }}"
-                                class="inline-flex items-center rounded-lg border border-border px-3 py-2 text-xs font-bold text-accent transition hover:bg-surface">
-                                View
-                            </a> -->
-
                         </td>
 
                     </tr>
 
+
                     @empty
 
                     <tr>
-                        <td colspan="9" class="px-6 py-16 text-center">
+                        <td colspan="8" class="px-6 py-16 text-center">
 
                             <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-light text-primary-dark">
                                 <svg

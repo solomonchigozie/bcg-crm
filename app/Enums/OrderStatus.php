@@ -40,20 +40,106 @@ enum OrderStatus: string
     }
 
     /**
-     * All other statuses can be selected from the current status.
-     * The current status itself is omitted from the dropdown.
+     * Returns only the statuses permitted from the current workflow stage.
+     * Inventory and assignment requirements are enforced separately by the service.
+     *
+     * @return array<int, self>
      */
-    public function allowedTransitions(): array
+    public function allowedTransitions(bool $hasDeliveryAgent = false): array
     {
+        // These statuses are used both before confirmation and during delivery.
+        // When an agent remains assigned, keep delivery-stage options available.
+        if ($hasDeliveryAgent && in_array($this, [
+            self::NOT_PICKING_CALLS,
+            self::SWITCHED_OFF,
+            self::RESCHEDULED,
+        ], true)) {
+            $allowed = [
+                self::OUT_FOR_DELIVERY,
+                self::RESCHEDULED,
+                self::NOT_PICKING_CALLS,
+                self::SWITCHED_OFF,
+                self::FAILED_DELIVERY,
+                self::RETURNED,
+            ];
+
+            return array_values(array_filter(
+                $allowed,
+                fn (self $status) => $status !== $this
+            ));
+        }
+
+        $allowed = match ($this) {
+            self::NEW,
+            self::PENDING_CONFIRMATION,
+            self::NOT_PICKING_CALLS,
+            self::SWITCHED_OFF,
+            self::RESCHEDULED => [
+                self::NEW,
+                self::PENDING_CONFIRMATION,
+                self::NOT_PICKING_CALLS,
+                self::SWITCHED_OFF,
+                self::RESCHEDULED,
+                self::CONFIRMED,
+                self::PROCESSING,
+                self::CANCELLED,
+            ],
+            self::CONFIRMED => [
+                self::PROCESSING,
+                self::CANCELLED,
+            ],
+            self::PROCESSING => [
+                self::CONFIRMED,
+                self::ASSIGNED,
+                self::CANCELLED,
+            ],
+            self::ASSIGNED => [
+                self::OUT_FOR_DELIVERY,
+                self::RESCHEDULED,
+                self::NOT_PICKING_CALLS,
+                self::SWITCHED_OFF,
+                self::FAILED_DELIVERY,
+                self::RETURNED,
+            ],
+            self::OUT_FOR_DELIVERY => [
+                self::DELIVERED_NOT_REMITTED,
+                self::DELIVERED,
+                self::RESCHEDULED,
+                self::NOT_PICKING_CALLS,
+                self::SWITCHED_OFF,
+                self::FAILED_DELIVERY,
+                self::RETURNED,
+            ],
+            self::DELIVERED_NOT_REMITTED => [
+                self::DELIVERED,
+            ],
+            self::FAILED_DELIVERY => [
+                self::RESCHEDULED,
+                self::RETURNED,
+            ],
+            self::RETURNED => [
+                self::PROCESSING,
+                self::CANCELLED,
+            ],
+            self::DELIVERED,
+            self::CANCELLED => [],
+        };
+
         return array_values(array_filter(
-            self::cases(),
+            $allowed,
             fn (self $status) => $status !== $this
         ));
     }
 
-    public function canTransitionTo(self $status): bool
+    public function canTransitionTo(self $status, bool $hasDeliveryAgent = false): bool
     {
-        return $status !== $this;
+        foreach ($this->allowedTransitions($hasDeliveryAgent) as $allowedStatus) {
+            if ($allowedStatus === $status) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static function values(): array

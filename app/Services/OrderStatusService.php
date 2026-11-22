@@ -28,6 +28,12 @@ class OrderStatusService
                 ? $order->status
                 : OrderStatus::tryFrom((string) $order->status);
 
+            if (! $currentStatus) {
+                throw new RuntimeException(
+                    'The current order status is not recognized. Please correct it before changing the status.'
+                );
+            }
+
             if ($currentStatus === $newStatus) {
                 return $order->fresh([
                     'customer',
@@ -39,8 +45,19 @@ class OrderStatusService
                 ]);
             }
 
-            // Status selection remains flexible, but assignment and inventory
-            // movements must still satisfy their business requirements.
+            if (! $currentStatus->canTransitionTo(
+                $newStatus,
+                hasDeliveryAgent: (bool) $order->delivery_agent_id,
+            )) {
+                throw new RuntimeException(sprintf(
+                    'You cannot change an order from "%s" to "%s".',
+                    $currentStatus->label(),
+                    $newStatus->label(),
+                ));
+            }
+
+            // Workflow transitions are restricted here as well as in the UI.
+            // Assignment and inventory requirements are validated below.
             if ($newStatus === OrderStatus::ASSIGNED) {
                 if (! $order->delivery_agent_id) {
                     throw new RuntimeException(

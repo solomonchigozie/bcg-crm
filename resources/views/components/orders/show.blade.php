@@ -2,6 +2,8 @@
 
 use App\Enums\OrderStatus;
 use App\Models\Order;
+use App\Models\FinanceCategory;
+use App\Models\FinanceTransaction;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -18,6 +20,8 @@ new
         public string $status = '';
 
         public string $statusNote = '';
+
+        public string $deliveryFee = '0';
 
         public bool $showAssignmentModal = false;
 
@@ -62,6 +66,8 @@ new
             $this->status = $this->order->status instanceof OrderStatus
                 ? $this->order->status->value
                 : $this->order->status;
+
+            $this->deliveryFee = (string) ((float) ($this->order->delivery_fee ?? 0));
         }
 
         public function openReassignmentModal(): void
@@ -344,18 +350,158 @@ new
             $this->updateStatus();
         }
 
+
+        public function saveDeliveryFee(): void
+        {
+            $this->authorize('orders.update');
+            abort_unless(auth()->user()->can('finance.create'), 403);
+
+            $validated = $this->validate([
+                'deliveryFee' => ['required', 'numeric', 'min:0', 'max:999999999.99'],
+            ]);
+
+            try {
+                DB::transaction(function () use ($validated) {
+                    $order = Order::query()
+                        ->whereKey($this->order->id)
+                        ->lockForUpdate()
+                        ->firstOrFail();
+
+                    $status = $order->status instanceof OrderStatus
+                        ? $order->status->value
+                        : (string) $order->status;
+
+                    if ($status !== OrderStatus::DELIVERED->value) {
+                        throw new \DomainException(
+                            'A delivery fee can only be recorded after the order is delivered.'
+                        );
+                    }
+
+                    $amount = round((float) $validated['deliveryFee'], 2);
+
+                    // Keep a stable identifier so we can find the expense
+                    // even if the customer's state or address changes.
+                    $orderReference = 'ORDER-DELIVERY-FEE-' . $order->id;
+
+                    $transactions = FinanceTransaction::query()
+                        ->where('type', 'expense')
+                        ->where(function ($query) use ($orderReference) {
+                            $query->where('reference', $orderReference)
+                                ->orWhere('reference', 'like', '% | ' . $orderReference);
+                        })
+                        ->lockForUpdate()
+                        ->get();
+
+                    $order->delivery_fee = $amount;
+                    $order->save();
+
+                    // A zero fee removes any previously linked delivery expense.
+                    if ($amount <= 0) {
+                        foreach ($transactions as $transaction) {
+                            $transaction->delete();
+                        }
+
+                        return;
+                    }
+
+                    $category = FinanceCategory::query()
+                        ->whereRaw('LOWER(name) = ?', ['delivery'])
+                        ->where('type', 'expense')
+                        ->lockForUpdate()
+                        ->first();
+
+                    if ($category && ! $category->is_active) {
+                        throw new \DomainException(
+                            'The Delivery expense category is inactive. Activate it in Finance Categories and try again.'
+                        );
+                    }
+
+                    if (! $category) {
+                        $category = FinanceCategory::create([
+                            'name' => 'Delivery',
+                            'type' => 'expense',
+                            'description' => 'Delivery and courier costs',
+                            'is_active' => true,
+                        ]);
+                    }
+
+                    // Get the customer's delivery location.
+                    $state = trim((string) ($order->customer?->state ?? ''));
+                    $address = trim((string) ($order->customer?->address ?? ''));
+
+                    $state = $state !== '' ? $state : 'Unknown state';
+                    $address = $address !== '' ? $address : 'Address not provided';
+
+                    // Put location first so it is visible during financial reviews.
+                    // Keep the order identifier at the end for reliable matching.
+                    $location = $state . ' - ' . $address;
+                    $suffix = ' | ' . $orderReference;
+
+                    // Finance transaction references are typically limited to
+                    // 255 characters. Preserve the complete order identifier.
+                    $maxLocationLength = 255 - strlen($suffix);
+                    $location = substr($location, 0, $maxLocationLength);
+
+                    $reference = $location . $suffix;
+
+                    $transaction = $transactions->first();
+
+                    if (! $transaction) {
+                        $transaction = new FinanceTransaction();
+                        $transaction->created_by = auth()->id();
+                    }
+
+                    $transaction->category_id = $category->id;
+                    $transaction->type = 'expense';
+                    $transaction->amount = $amount;
+                    $transaction->transaction_date = now()->toDateString();
+                    $transaction->reference = $reference;
+                    $transaction->description =
+                        'Delivery fee for order ' . $order->order_number;
+                    $transaction->notes =
+                        'Automatically recorded from order details. Order ID: '
+                        . $order->id;
+                    $transaction->save();
+
+                    // Remove any duplicate expenses linked to this order.
+                    foreach ($transactions->skip(1) as $duplicate) {
+                        $duplicate->delete();
+                    }
+                });
+
+                $this->order->refresh();
+                $this->deliveryFee = (string) ((float) $this->order->delivery_fee);
+
+                session()->flash(
+                    'success',
+                    (float) $this->order->delivery_fee > 0
+                        ? 'Delivery fee saved and recorded under Expenses → Delivery.'
+                        : 'Delivery fee cleared and its linked expense removed.'
+                );
+            } catch (\DomainException $e) {
+                $this->addError('deliveryFee', $e->getMessage());
+            } catch (\Throwable $e) {
+                report($e);
+
+                $this->addError(
+                    'deliveryFee',
+                    'We could not save the delivery fee. No changes were saved. Please try again.'
+                );
+            }
+        }
+
+
         public function render()
         {
             $currentStatus = $this->order->status instanceof OrderStatus
                 ? $this->order->status->value
                 : (string) $this->order->status;
 
-            // Status selection is intentionally flexible: any status can
-            // be selected from the current status, including after delivery
-            // attempts have been rescheduled.
-            $availableStatuses = collect(OrderStatus::cases())
-                ->reject(fn (OrderStatus $status) => $status->value === $currentStatus)
-                ->values();
+            // Only show statuses allowed from the current workflow stage.
+            $currentOrderStatus = OrderStatus::tryFrom($currentStatus);
+            $availableStatuses = $currentOrderStatus
+                ? collect($currentOrderStatus->allowedTransitions((bool) $this->order->delivery_agent_id))
+                : collect();
 
             return $this->view([
                 'statuses' => $availableStatuses,
@@ -523,11 +669,50 @@ default => 'bg-gray-100 text-gray-600',
 
         </div>
 
-        <a
-            href="{{ route('orders.index') }}"
-            class="inline-flex items-center justify-center rounded-xl border border-border bg-white px-4 py-2.5 text-sm font-semibold text-accent transition hover:bg-surface">
-            ← Back to Orders
-        </a>
+
+        <div>
+            @php
+            $status = $order->status instanceof \App\Enums\OrderStatus
+            ? $order->status->value
+            : $order->status;
+            @endphp
+
+            @if (
+            auth()->user()->can('orders.update') &&
+            in_array($status, [
+            'new',
+            'pending_confirmation',
+            'not_picking_calls',
+            'switched_off',
+            'rescheduled',
+            'confirmed',
+            'processing',
+            'assigned',
+            'out_for_delivery',
+            'delivered_not_remitted',
+            ], true)
+            )
+            <a href="{{ route('orders.edit', $order) }}"
+                wire:navigate
+                class="inline-flex items-center justify-center rounded-xl border border-border bg-white px-4 py-2.5 text-sm font-semibold text-accent transition hover:bg-surface">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M16.862 4.487l2.651 2.651M8 16l8.5-8.5a2.121 2.121 0 013 3L11 19H8v-3z" />
+                </svg>
+                Edit Order
+            </a>
+            @endif
+
+            <a
+                href="{{ route('orders.index') }}"
+                class="inline-flex items-center justify-center rounded-xl border border-border bg-white px-4 py-2.5 text-sm font-semibold text-accent transition hover:bg-surface">
+                ← Back to Orders
+            </a>
+
+        </div>
 
     </div>
 
@@ -990,26 +1175,31 @@ default => 'bg-gray-100 text-gray-600',
                     </div>
 
                     <div>
-    <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-        WhatsApp
-    </p>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-muted">
+                            WhatsApp
+                        </p>
 
-    @if ($order->whatsapp_number)
-        <a
-            href="https://wa.me/{{ preg_replace('/[^0-9]/', '', $order->whatsapp_number) }}"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="mt-1 inline-flex items-center gap-2 font-semibold text-green-700 hover:underline"
-        >
-            {{ $order->whatsapp_number }}
-            <span class="text-xs">↗</span>
-        </a>
-    @else
-        <p class="mt-1 font-semibold text-muted">
-            —
-        </p>
-    @endif
-</div>
+                        @if ($order->whatsapp_number)
+                        @php
+                        $whatsappPhone = preg_replace('/\D/', '', $order->whatsapp_number);
+
+                        if (str_starts_with($whatsappPhone, '0')) {
+                        $whatsappPhone = '234' . substr($whatsappPhone, 1);
+                        }
+                        @endphp
+
+                        <a
+                            href="https://wa.me/{{ $whatsappPhone }}"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="mt-1 inline-flex items-center gap-2 font-semibold text-green-700 hover:underline">
+                            {{ $order->whatsapp_number }}
+                            <span class="text-xs">↗</span>
+                        </a>
+                        @else
+                        <p class="mt-1 font-semibold text-muted">—</p>
+                        @endif
+                    </div>
 
                     @if ($order->customer->email)
                     <div>
@@ -1065,32 +1255,32 @@ default => 'bg-gray-100 text-gray-600',
                     </div>
                     @endif
                     @if ($order->notes)
-    <div class="sm:col-span-2">
-        <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-            Notes
-        </p>
+                    <div class="sm:col-span-2">
+                        <p class="text-xs font-semibold uppercase tracking-wide text-muted">
+                            Notes
+                        </p>
 
-        <div class="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
-            <p class="whitespace-pre-line text-sm leading-6 text-amber-900">
-                {{ $order->notes }}
-            </p>
-        </div>
-    </div>
-@endif
+                        <div class="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+                            <p class="whitespace-pre-line text-sm leading-6 text-amber-900">
+                                {{ $order->notes }}
+                            </p>
+                        </div>
+                    </div>
+                    @endif
 
-@if ($order->other_notes)
-    <div class="sm:col-span-2">
-        <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-            Other Notes
-        </p>
+                    @if ($order->other_notes)
+                    <div class="sm:col-span-2">
+                        <p class="text-xs font-semibold uppercase tracking-wide text-muted">
+                            Other Notes
+                        </p>
 
-        <div class="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
-            <p class="whitespace-pre-line text-sm leading-6 text-amber-900">
-                {{ $order->other_notes }}
-            </p>
-        </div>
-    </div>
-@endif
+                        <div class="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+                            <p class="whitespace-pre-line text-sm leading-6 text-amber-900">
+                                {{ $order->other_notes }}
+                            </p>
+                        </div>
+                    </div>
+                    @endif
 
                 </div>
 
@@ -1353,11 +1543,48 @@ default => 'bg-gray-100 text-gray-600',
                         </span>
                     </div>
 
-                    <div class="flex items-center justify-between px-5 py-3">
-                        <span class="text-sm text-muted">Delivery Fee</span>
-                        <span class="text-sm font-semibold text-accent">
-                            ₦{{ number_format((float) $order->delivery_fee, 2) }}
-                        </span>
+                    <div class="px-5 py-4">
+                        <div class="flex items-center justify-between gap-3">
+                            <span class="text-sm text-muted">Delivery Fee</span>
+                            <span class="text-sm font-semibold text-accent">
+                                ₦{{ number_format((float) $order->delivery_fee, 2) }}
+                            </span>
+                        </div>
+
+                        @if ($status === OrderStatus::DELIVERED->value && auth()->user()->can('orders.update') && auth()->user()->can('finance.create'))
+                        <form wire:submit="saveDeliveryFee" class="mt-4 space-y-3">
+                            <div>
+                                <label for="deliveryFee" class="mb-1.5 block text-xs font-semibold text-accent">
+                                    Add or update delivery expense
+                                </label>
+                                <div class="relative">
+                                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-muted">₦</span>
+                                    <input
+                                        id="deliveryFee"
+                                        type="number"
+                                        min="0"
+                                        step="0.01"
+                                        wire:model="deliveryFee"
+                                        class="w-full rounded-xl border border-border bg-white py-2.5 pl-8 pr-3 text-sm text-accent outline-none focus:border-primary focus:ring-2 focus:ring-primary/10"
+                                        placeholder="0.00">
+                                </div>
+                                @error('deliveryFee')
+                                <p class="mt-1.5 text-xs font-medium text-danger">{{ $message }}</p>
+                                @enderror
+                                <p class="mt-1.5 text-xs text-muted">
+                                    Saving creates or updates one expense in the Delivery category. Enter 0 to remove it.
+                                </p>
+                            </div>
+                            <button
+                                type="submit"
+                                wire:loading.attr="disabled"
+                                wire:target="saveDeliveryFee"
+                                class="w-full rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white transition hover:bg-primary-dark disabled:opacity-60">
+                                <span wire:loading.remove wire:target="saveDeliveryFee">Save Delivery Fee</span>
+                                <span wire:loading wire:target="saveDeliveryFee">Saving...</span>
+                            </button>
+                        </form>
+                        @endif
                     </div>
 
                     <div class="flex items-center justify-between px-5 py-3">

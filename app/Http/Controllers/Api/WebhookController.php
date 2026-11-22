@@ -221,7 +221,7 @@ class WebhookController extends Controller
                 'name', 'full_name', 'customer_name', 'enter_your_full_name','Enter_Your_Name',
             ],
             'customer.phone' => [
-                'phone', 'phone_number', 'customer_phone', 'mobile', 'mobile_number',
+                'phone', 'phone_number', 'customer_phone', 'mobile', 'mobile_number','Enter_Your_Phone_Number','Enter_Your_Mobile_Number','Enter_Your_Phone','Enter_Your_Mobile',
             ],
             'customer.email' => ['email', 'customer_email'],
             'customer.address' => ['address', 'delivery_address','Delivery_Address_(Street,_bus_stop,_local_govt)'],
@@ -234,7 +234,7 @@ class WebhookController extends Controller
                 'product_package','select_your_package','<b>Select_Your_Package</b>','Select_Your_Package',
             ],
             'whatsapp_number' => [
-                'whatsapp_number', 'whatsapp_phone_number', 'whatsapp_phone',
+                'whatsapp_number', 'whatsapp_phone_number', 'whatsapp_phone','Enter_Your_Whatsapp_Number','Enter_Your_Whatsapp_Phone_Number','Enter_Your_Whatsapp_Phone',
             ],
             'landing_page_url' => ['landing_page_url', 'page_url'],
             'external_id' => ['external_id', 'submission_id'],

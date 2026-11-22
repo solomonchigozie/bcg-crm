@@ -17,6 +17,7 @@ class OrderService
 {
     public function __construct(
         protected OrderAssignmentService $orderAssignmentService,
+        protected OrderInventoryService $orderInventoryService,
     ) {}
 
     /**
@@ -113,7 +114,14 @@ class OrderService
              */
             $phone = $this->normalizePhone($data['customer']['phone']);
 
-            $customer = Customer::where('phone', $phone)->first();
+            $internationalPhone = str_starts_with($phone, '0')
+                ? '234' . substr($phone, 1)
+                : $phone;
+
+            $customer = Customer::whereIn('phone', [
+                $phone,
+                $internationalPhone,
+            ])->first();
 
             if ($customer) {
                 $customer->update([
@@ -276,6 +284,204 @@ class OrderService
     }
 
     /**
+     * Update an existing order without changing its workflow status
+     * or delivery-agent assignment.
+     */
+    public function update(Order $order, array $data): Order
+    {
+        return DB::transaction(function () use ($order, $data) {
+
+            $order = Order::query()
+                ->lockForUpdate()
+                ->findOrFail($order->id);
+
+            $status = $order->status instanceof OrderStatus
+                ? $order->status
+                : OrderStatus::tryFrom((string) $order->status);
+
+            $editableStatuses = [
+                OrderStatus::NEW,
+                OrderStatus::PENDING_CONFIRMATION,
+                OrderStatus::NOT_PICKING_CALLS,
+                OrderStatus::SWITCHED_OFF,
+                OrderStatus::RESCHEDULED,
+                OrderStatus::CONFIRMED,
+                OrderStatus::PROCESSING,
+                OrderStatus::ASSIGNED,
+                OrderStatus::OUT_FOR_DELIVERY,
+                OrderStatus::DELIVERED_NOT_REMITTED,
+            ];
+
+            if (! $status || ! in_array($status, $editableStatuses, true)) {
+                throw new \RuntimeException(
+                    'This order can no longer be edited.'
+                );
+            }
+
+            /*
+         * Retrieve the selected offer from the database.
+         */
+            $offer = Offer::query()
+                ->with([
+                    'paidItems.product',
+                    'giftItems.product',
+                ])
+                ->whereKey($data['offer_id'])
+                ->where('is_active', true)
+                ->first();
+
+            if (! $offer || $offer->paidItems->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'offer_id' => 'The selected offer is not available.',
+                ]);
+            }
+
+            /*
+         * Validate offer products.
+         */
+            foreach ($offer->items as $offerItem) {
+                if (! $offerItem->product) {
+                    throw ValidationException::withMessages([
+                        'offer_id' => 'A product in this offer is no longer available.',
+                    ]);
+                }
+            }
+
+            /*
+         * Find or create the customer using the same phone
+         * normalization used during order creation.
+         */
+            $phone = $this->normalizePhone(
+                $data['customer']['phone']
+            );
+
+            $internationalPhone = str_starts_with($phone, '0')
+                ? '234' . substr($phone, 1)
+                : $phone;
+
+            $customer = Customer::whereIn('phone', [
+                $phone,
+                $internationalPhone,
+            ])->first();
+
+            $customerData = [
+                'name' => $data['customer']['name'],
+                'email' => $data['customer']['email'] ?? null,
+                'address' => $data['customer']['address'] ?? null,
+                'city' => $data['customer']['city'] ?? null,
+                'state' => $data['customer']['state'] ?? null,
+                'landmark' => $data['customer']['landmark'] ?? null,
+            ];
+
+            if ($customer) {
+                $customer->update($customerData);
+            } else {
+                $customer = Customer::create([
+                    ...$customerData,
+                    'phone' => $phone,
+                ]);
+            }
+
+            /*
+         * Replace the order items using the selected offer.
+         * The offer determines quantities, gifts and prices.
+         */
+            $order->items()->delete();
+
+            foreach ($offer->items as $offerItem) {
+                $product = $offerItem->product;
+                $isGift = $offerItem->item_type === 'gift';
+
+                $order->items()->create([
+                    'product_id' => $product->id,
+                    'item_type' => $offerItem->item_type,
+                    'product_name' => $product->name,
+                    'sku' => $product->sku,
+                    'quantity' => $offerItem->quantity,
+
+                    'unit_price' => $isGift
+                        ? 0
+                        : $this->calculatePaidItemUnitPrice(
+                            $offer,
+                            $offerItem
+                        ),
+
+                    'total_price' => $isGift
+                        ? 0
+                        : $this->calculatePaidItemTotal(
+                            $offer,
+                            $offerItem
+                        ),
+                ]);
+            }
+
+            /*
+         * Update only the fields permitted on the edit form.
+         *
+         * Delivery fee, expenses, status and delivery-agent
+         * assignment are deliberately excluded.
+         */
+            $order->customer_id = $customer->id;
+            $order->offer_id = $offer->id;
+            $order->offer_name = $offer->name;
+
+            $order->subtotal = (float) $offer->selling_price;
+            $order->discount_amount = (float) $offer->discount;
+
+            $order->total_amount =
+                (float) $offer->selling_price
+                + (float) $order->delivery_fee;
+
+            $order->source = $data['source'] ?? null;
+            $order->notes = $data['notes'] ?? null;
+            $order->whatsapp_number = $data['whatsapp_number'] ?? null;
+            $order->other_notes = $data['other_notes'] ?? null;
+
+            $order->save();
+
+            /*
+         * Reconcile only if this order already has inventory
+         * allocation history.
+         */
+            $hasAllocations = $order->inventoryAllocations()->exists();
+
+            if ($hasAllocations) {
+                $locationId = null;
+
+                if ($order->delivery_agent_id) {
+                    $order->load('deliveryAgent.location');
+
+                    $location = $order->deliveryAgent?->location;
+
+                    if (! $location || ! $location->is_active) {
+                        throw new \RuntimeException(
+                            'The assigned delivery agent does not have an active inventory location. The order was not updated.'
+                        );
+                    }
+
+                    $locationId = (int) $location->id;
+                }
+
+                $this->orderInventoryService->reconcileForEdit(
+                    $order,
+                    $locationId
+                );
+            }
+
+            return $order->fresh([
+                'customer',
+                'offer',
+                'items.product',
+                'statusHistory.user',
+                'inventoryAllocations.product',
+                'inventoryAllocations.location',
+                'deliveryAgent.location',
+                'assignedBy',
+            ]);
+        });
+    }
+
+    /**
      * Generate a human-friendly unique order number.
      */
     protected function generateOrderNumber(): string
@@ -289,27 +495,22 @@ class OrderService
         return $number;
     }
 
+
     /**
-     * Normalize Nigerian phone numbers into the 234XXXXXXXXXX format.
+     * Normalize Nigerian phone numbers into local format.
+     * Example: +2348012345678 becomes 08012345678.
      */
     protected function normalizePhone(string $phone): string
     {
-        $phone = preg_replace('/[^0-9+]/', '', $phone);
-
-        if (str_starts_with($phone, '+234')) {
-            return '234' . substr($phone, 4);
-        }
+        $phone = preg_replace('/\D/', '', $phone);
 
         if (str_starts_with($phone, '234')) {
-            return $phone;
-        }
-
-        if (str_starts_with($phone, '0')) {
-            return '234' . substr($phone, 1);
+            return '0' . substr($phone, 3);
         }
 
         return $phone;
     }
+
 
     /**
      * Allocate the offer selling price across paid order items.
