@@ -990,7 +990,7 @@ default => 'bg-gray-100 text-gray-600',
             </div>
 
                 {{-- Customer delivery history --}}
-            <div class="rounded-xl border border-border bg-white p-4 shadow-sm">
+            <div class="rounded-xl border border-border bg-white p-3 shadow-sm">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
                         <h2 class="font-bold text-accent">Customer Delivery History</h2>
@@ -1008,15 +1008,15 @@ default => 'bg-gray-100 text-gray-600',
                     </div>
                     <div class="rounded-lg bg-green-50 px-2 py-1.5">
                         <p class="text-[11px] font-semibold uppercase tracking-wide text-green-700">Delivered</p>
-                        <p class="mt-1 text-xl font-bold text-green-800">{{ number_format($customerHistory['delivered']) }}</p>
+                        <p class="mt-0.5 text-lg font-bold text-green-800">{{ number_format($customerHistory['delivered']) }}</p>
                     </div>
                     <div class="rounded-lg bg-red-50 px-2 py-1.5">
                         <p class="text-[11px] font-semibold uppercase tracking-wide text-red-700">Failed / Returned</p>
-                        <p class="mt-1 text-xl font-bold text-red-800">{{ number_format($customerHistory['failed']) }}</p>
+                        <p class="mt-0.5 text-lg font-bold text-red-800">{{ number_format($customerHistory['failed']) }}</p>
                     </div>
                     <div class="rounded-lg bg-amber-50 px-2 py-1.5">
                         <p class="text-[11px] font-semibold uppercase tracking-wide text-amber-700">Cancelled</p>
-                        <p class="mt-1 text-xl font-bold text-amber-800">{{ number_format($customerHistory['cancelled']) }}</p>
+                        <p class="mt-0.5 text-lg font-bold text-amber-800">{{ number_format($customerHistory['cancelled']) }}</p>
                     </div>
                 </div>
 
