@@ -852,155 +852,83 @@ default => 'bg-gray-100 text-gray-600',
     </div>
     @endif
 
-            {{-- Customer --}}
-            <div class="rounded-xl border border-border bg-white shadow-sm">
-
-                <div class="border-b border-border px-4 py-3">
-                    <h2 class="font-bold text-accent">
-                        Customer Information
-                    </h2>
-                </div>
-
-                <div class="grid gap-3 p-4 sm:grid-cols-3">
-
-                    <div>
-                        <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                            Name
-                        </p>
-
-                        <p class="mt-1 font-semibold text-accent">
-                            {{ $order->customer->name }}
-                        </p>
-                    </div>
-
-                    <div>
-                        <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                            Phone
-                        </p>
-
-                        <a
-                            href="tel:{{ $order->customer->phone }}"
-                            class="mt-1 block font-semibold text-primary-dark">
-                            {{ $order->customer->phone }}
-                        </a>
-                    </div>
-
-                    <div>
-                        <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                            WhatsApp
-                        </p>
-
-                        @if ($order->whatsapp_number)
-                        @php
-                        $whatsappPhone = preg_replace('/\D/', '', $order->whatsapp_number);
-
-                        if (str_starts_with($whatsappPhone, '0')) {
-                        $whatsappPhone = '234' . substr($whatsappPhone, 1);
-                        }
-                        @endphp
-
-                        <a
-                            href="https://wa.me/{{ $whatsappPhone }}"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="mt-1 inline-flex items-center gap-2 font-semibold text-green-700 hover:underline">
-                            {{ $order->whatsapp_number }}
-                            <span class="text-xs">↗</span>
-                        </a>
-                        @else
-                        <p class="mt-1 font-semibold text-muted">—</p>
+            {{-- Compact customer and order overview --}}
+            <div class="grid gap-3 xl:grid-cols-[minmax(0,1.45fr)_minmax(280px,1fr)]">
+                {{-- Customer --}}
+                <div class="rounded-xl border border-border bg-white shadow-sm">
+                    <div class="border-b border-border px-3 py-2"><h2 class="text-sm font-bold text-accent">Customer Information</h2></div>
+                    <div class="grid gap-x-4 gap-y-2.5 p-3 sm:grid-cols-2 lg:grid-cols-3">
+                        <div class="min-w-0"><p class="text-[10px] font-semibold uppercase tracking-wide text-muted">Name</p><p class="mt-0.5 truncate text-sm font-semibold text-accent">{{ $order->customer->name }}</p></div>
+                        <div class="min-w-0"><p class="text-[10px] font-semibold uppercase tracking-wide text-muted">Phone</p><a href="tel:{{ $order->customer->phone }}" class="mt-0.5 block text-sm font-semibold text-primary-dark">{{ $order->customer->phone }}</a></div>
+                        <div class="min-w-0">
+                            <p class="text-[10px] font-semibold uppercase tracking-wide text-muted">WhatsApp</p>
+                            @if ($order->whatsapp_number)
+                                @php
+                                    $whatsappPhone = preg_replace('/\D/', '', $order->whatsapp_number);
+                                    if (str_starts_with($whatsappPhone, '0')) { $whatsappPhone = '234' . substr($whatsappPhone, 1); }
+                                @endphp
+                                <a href="https://wa.me/{{ $whatsappPhone }}" target="_blank" rel="noopener noreferrer" class="mt-0.5 inline-flex items-center gap-1 text-sm font-semibold text-green-700 hover:underline">{{ $order->whatsapp_number }} <span class="text-[10px]">↗</span></a>
+                            @else
+                                <p class="mt-0.5 text-sm font-semibold text-muted">—</p>
+                            @endif
+                        </div>
+                        @if ($order->customer->email)
+                            <div class="min-w-0"><p class="text-[10px] font-semibold uppercase tracking-wide text-muted">Email</p><p class="mt-0.5 break-all text-xs text-accent">{{ $order->customer->email }}</p></div>
+                        @endif
+                        <div class="min-w-0"><p class="text-[10px] font-semibold uppercase tracking-wide text-muted">State / City</p><p class="mt-0.5 text-sm text-accent">{{ $order->customer->state }}{{ $order->customer->city ? ', ' . $order->customer->city : '' }}</p></div>
+                        <div class="min-w-0 sm:col-span-2 lg:col-span-1"><p class="text-[10px] font-semibold uppercase tracking-wide text-muted">Delivery Address</p><p class="mt-0.5 text-xs leading-5 text-accent">{{ $order->customer->address }}</p></div>
+                        @if ($order->customer->landmark)
+                            <div class="min-w-0"><p class="text-[10px] font-semibold uppercase tracking-wide text-muted">Landmark</p><p class="mt-0.5 text-xs text-accent">{{ $order->customer->landmark }}</p></div>
+                        @endif
+                        @if ($order->notes)
+                            <div class="sm:col-span-2 lg:col-span-3"><p class="text-[10px] font-semibold uppercase tracking-wide text-muted">Notes</p><div class="mt-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2"><p class="whitespace-pre-line text-xs leading-5 text-amber-900">{{ $order->notes }}</p></div></div>
+                        @endif
+                        @if ($order->other_notes)
+                            <div class="sm:col-span-2 lg:col-span-3"><p class="text-[10px] font-semibold uppercase tracking-wide text-muted">Other Notes</p><div class="mt-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2"><p class="whitespace-pre-line text-xs leading-5 text-amber-900">{{ $order->other_notes }}</p></div></div>
                         @endif
                     </div>
-
-                    @if ($order->customer->email)
-                    <div>
-                        <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                            Email
-                        </p>
-
-                        <p class="mt-1 font-medium text-accent">
-                            {{ $order->customer->email }}
-                        </p>
-                    </div>
-                    @endif
-
-                    <div>
-                        <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                            State
-                        </p>
-
-                        <p class="mt-1 font-semibold text-accent">
-                            {{ $order->customer->state }}
-                        </p>
-                    </div>
-
-                    <div>
-                        <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                            City
-                        </p>
-
-                        <p class="mt-1 font-semibold text-accent">
-                            {{ $order->customer->city }}
-                        </p>
-                    </div>
-
-                    <div class="sm:col-span-2">
-                        <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                            Delivery Address
-                        </p>
-
-                        <p class="mt-1 leading-6 text-accent">
-                            {{ $order->customer->address }}
-                        </p>
-                    </div>
-
-                    @if ($order->customer->landmark)
-                    <div class="sm:col-span-2">
-                        <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                            Landmark
-                        </p>
-
-                        <p class="mt-1 text-accent">
-                            {{ $order->customer->landmark }}
-                        </p>
-                    </div>
-                    @endif
-                    @if ($order->notes)
-                    <div class="sm:col-span-2">
-                        <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                            Notes
-                        </p>
-
-                        <div class="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
-                            <p class="whitespace-pre-line text-sm leading-6 text-amber-900">
-                                {{ $order->notes }}
-                            </p>
-                        </div>
-                    </div>
-                    @endif
-
-                    @if ($order->other_notes)
-                    <div class="sm:col-span-2">
-                        <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                            Other Notes
-                        </p>
-
-                        <div class="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
-                            <p class="whitespace-pre-line text-sm leading-6 text-amber-900">
-                                {{ $order->other_notes }}
-                            </p>
-                        </div>
-                    </div>
-                    @endif
-
                 </div>
-
-
-
+                {{-- Order summary --}}
+                <div class="rounded-xl border border-border bg-white shadow-sm">
+                    <div class="border-b border-border px-3 py-2"><h2 class="text-sm font-bold text-accent">Order Summary</h2></div>
+                    <div class="grid gap-2 p-3 sm:grid-cols-3 xl:grid-cols-1">
+                        <div class="rounded-lg bg-surface px-3 py-2"><p class="text-[10px] font-semibold uppercase tracking-wide text-muted">Offer</p><p class="mt-1 text-sm font-bold text-accent">{{ $order->offer_name }}</p></div>
+                        <div class="rounded-lg bg-surface px-3 py-2"><p class="text-[10px] font-semibold uppercase tracking-wide text-muted">Payment</p><p class="mt-1 text-sm font-bold text-accent">Pay on Delivery</p><p class="text-[11px] text-muted">{{ ucfirst($order->payment_status) }}</p></div>
+                        <div class="rounded-lg bg-primary-light px-3 py-2"><p class="text-[10px] font-semibold uppercase tracking-wide text-primary-dark">Order Total</p><p class="mt-1 text-lg font-bold text-primary-dark">₦{{ number_format((float) $order->total_amount, 2) }}</p></div>
+                    </div>
+                </div>
             </div>
 
-            {{-- Manual customer review --}}
-            <div class="rounded-xl border border-border bg-white p-4 shadow-sm">
+            {{-- High-priority order status controls --}}
+            <div class="rounded-xl border border-border bg-white p-3 shadow-sm">
+                <div class="mb-2 flex items-center justify-between gap-2"><h2 class="text-sm font-bold text-accent">Update Order Status</h2><span class="text-xs font-semibold text-muted">Current: {{ $order->statusLabel() }}</span></div>
+                <div class="grid items-end gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(180px,0.8fr)_minmax(220px,1.5fr)_auto_auto]">
+                    <div>
+                        <label class="mb-1 block text-[11px] font-semibold text-muted">New Status</label>
+                        @if (count($statuses) > 0)
+                            <select wire:model="status" class="h-9 w-full rounded-lg border border-border bg-white px-3 text-sm text-accent outline-none focus:border-primary focus:ring-1 focus:ring-primary/10">
+                                <option value="{{ $order->status }}">{{ $order->statusLabel() }}</option>
+                                @foreach ($statuses as $status)<option value="{{ $status->value }}">{{ $status->label() }}</option>@endforeach
+                            </select>
+                        @else
+                            <div class="rounded-lg border border-border bg-surface px-3 py-2 text-xs text-muted">This order has reached a final status.</div>
+                        @endif
+                        @error('status')<p class="mt-1 text-xs font-medium text-danger">{{ $message }}</p>@enderror
+                    </div>
+                    <div><label class="mb-1 block text-[11px] font-semibold text-muted">Note (optional)</label><input type="text" wire:model="statusNote" placeholder="Add a status note..." class="h-9 w-full rounded-lg border border-border bg-white px-3 text-sm text-accent outline-none placeholder:text-muted-light focus:border-primary focus:ring-1 focus:ring-primary/10"></div>
+                    @if (count($statuses) > 0)
+                        <button type="button" wire:click="updateStatus" wire:loading.attr="disabled" class="h-9 rounded-lg bg-primary px-4 text-sm font-bold text-white transition hover:bg-primary-dark disabled:opacity-60"><span wire:loading.remove wire:target="updateStatus">Update Status</span><span wire:loading wire:target="updateStatus">Updating...</span></button>
+                    @endif
+                    @if (!in_array($order->status, [OrderStatus::DELIVERED->value, OrderStatus::CANCELLED->value, OrderStatus::RETURNED->value], true))
+                        <button type="button" wire:click="cancelOrder" wire:confirm="Are you sure you want to cancel this order?" class="h-9 rounded-lg border border-red-200 bg-white px-4 text-sm font-bold text-danger transition hover:bg-red-50">Cancel Order</button>
+                    @endif
+                </div>
+            </div>
+
+            {{-- Manual customer review and delivery history --}}
+            <div class="grid items-start gap-3 xl:grid-cols-2">
+                {{-- Manual customer review --}}
+            <div class="rounded-xl border border-border bg-white p-3 shadow-sm">
                 <div class="flex flex-wrap items-start justify-between gap-2">
                     <div>
                         <h2 class="font-bold text-accent">Manual Customer Review</h2>
@@ -1016,8 +944,8 @@ default => 'bg-gray-100 text-gray-600',
                 </div>
 
                 @if (auth()->user()->can('customers.update'))
-                    <form wire:submit="saveCustomerReview" class="mt-3 space-y-3">
-                        <div class="grid gap-3 sm:grid-cols-[220px_minmax(0,1fr)]">
+                    <form wire:submit="saveCustomerReview" class="mt-2 space-y-2">
+                        <div class="grid gap-2 sm:grid-cols-[minmax(130px,0.8fr)_minmax(0,1.4fr)]">
                             <div>
                                 <label for="customer-review-status" class="mb-1 block text-xs font-semibold text-muted">Review Status</label>
                                 <select id="customer-review-status" wire:model="reviewStatus"
@@ -1061,7 +989,7 @@ default => 'bg-gray-100 text-gray-600',
                 @endif
             </div>
 
-            {{-- Customer delivery history --}}
+                {{-- Customer delivery history --}}
             <div class="rounded-xl border border-border bg-white p-4 shadow-sm">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
@@ -1073,27 +1001,27 @@ default => 'bg-gray-100 text-gray-600',
                     </span>
                 </div>
 
-                <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    <div class="rounded-lg bg-surface px-3 py-2">
+                <div class="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                    <div class="rounded-lg bg-surface px-2 py-1.5">
                         <p class="text-[11px] font-semibold uppercase tracking-wide text-muted">Total Orders</p>
-                        <p class="mt-1 text-xl font-bold text-accent">{{ number_format($customerHistory['total']) }}</p>
+                        <p class="mt-0.5 text-lg font-bold text-accent">{{ number_format($customerHistory['total']) }}</p>
                     </div>
-                    <div class="rounded-lg bg-green-50 px-3 py-2">
+                    <div class="rounded-lg bg-green-50 px-2 py-1.5">
                         <p class="text-[11px] font-semibold uppercase tracking-wide text-green-700">Delivered</p>
                         <p class="mt-1 text-xl font-bold text-green-800">{{ number_format($customerHistory['delivered']) }}</p>
                     </div>
-                    <div class="rounded-lg bg-red-50 px-3 py-2">
+                    <div class="rounded-lg bg-red-50 px-2 py-1.5">
                         <p class="text-[11px] font-semibold uppercase tracking-wide text-red-700">Failed / Returned</p>
                         <p class="mt-1 text-xl font-bold text-red-800">{{ number_format($customerHistory['failed']) }}</p>
                     </div>
-                    <div class="rounded-lg bg-amber-50 px-3 py-2">
+                    <div class="rounded-lg bg-amber-50 px-2 py-1.5">
                         <p class="text-[11px] font-semibold uppercase tracking-wide text-amber-700">Cancelled</p>
                         <p class="mt-1 text-xl font-bold text-amber-800">{{ number_format($customerHistory['cancelled']) }}</p>
                     </div>
                 </div>
 
                 @if ($customerHistory['classification'] === 'High Risk')
-                    <p class="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">
+                    <p class="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">
                         Review this customer's previous delivery outcomes carefully before confirming another order.
                     </p>
                 @elseif ($customerHistory['classification'] === 'Caution')
@@ -1101,63 +1029,16 @@ default => 'bg-gray-100 text-gray-600',
                         This customer has a previous failed delivery, return, or cancellation. Review the history before confirmation.
                     </p>
                 @elseif ($customerHistory['classification'] === 'New Customer')
-                    <p class="mt-3 text-xs text-muted">This is the first recorded order for this customer.</p>
+                    <p class="mt-2 text-xs text-muted">This is the first recorded order for this customer.</p>
                 @endif
             </div>
 
-    <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+                </div>
+
+<div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
 
         {{-- Main --}}
         <div class="space-y-3">
-
-            {{-- Order summary --}}
-            <div class="rounded-xl border border-border bg-white shadow-sm">
-
-                <div class="border-b border-border px-4 py-3">
-                    <h2 class="font-bold text-accent">
-                        Order Summary
-                    </h2>
-                </div>
-
-                <div class="grid gap-3 p-3 sm:grid-cols-3">
-
-                    <div class="rounded-lg bg-surface p-3">
-                        <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                            Offer
-                        </p>
-
-                        <p class="mt-2 font-bold text-accent">
-                            {{ $order->offer_name }}
-                        </p>
-                    </div>
-
-                    <div class="rounded-lg bg-surface p-3">
-                        <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                            Payment
-                        </p>
-
-                        <p class="mt-2 font-bold text-accent">
-                            Pay on Delivery
-                        </p>
-
-                        <p class="mt-1 text-xs text-muted">
-                            {{ ucfirst($order->payment_status) }}
-                        </p>
-                    </div>
-
-                    <div class="rounded-lg bg-primary-light p-3">
-                        <p class="text-xs font-semibold uppercase tracking-wide text-primary-dark">
-                            Order Total
-                        </p>
-
-                        <p class="mt-2 text-xl font-bold text-primary-dark">
-                            ₦{{ number_format((float) $order->total_amount, 2) }}
-                        </p>
-                    </div>
-
-                </div>
-
-            </div>
 
             {{-- Items --}}
             <div class="overflow-hidden rounded-xl border border-border bg-white shadow-sm">
@@ -1596,101 +1477,6 @@ default => 'bg-gray-100 text-gray-600',
 
         {{-- Sidebar --}}
         <div class="space-y-3">
-
-            {{-- Status control --}}
-            <div class="rounded-xl border border-border bg-white shadow-sm">
-
-                <div class="border-b border-border px-4 py-3">
-                    <h2 class="font-bold text-accent">
-                        Update Order
-                    </h2>
-                </div>
-
-                <div class="space-y-3 p-4">
-
-                    <div>
-                        <label class="mb-1.5 block text-sm font-semibold text-accent">
-                            Order Status
-                        </label>
-
-                        @if (count($statuses) > 0)
-
-                        <select
-                            wire:model="status"
-                            class="h-11 w-full rounded-xl border border-border bg-white px-3 text-sm text-accent outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/10">
-                            <option value="{{ $order->status }}">
-                                {{ $order->statusLabel() }}
-                            </option>
-
-                            @foreach ($statuses as $status)
-                            <option value="{{ $status->value }}">
-                                {{ $status->label() }}
-                            </option>
-                            @endforeach
-                        </select>
-
-                        @else
-
-                        <div class="rounded-xl border border-border bg-surface px-4 py-3 text-sm text-muted">
-                            This order has reached a final status.
-                        </div>
-
-                        @endif
-
-                        @error('status')
-                        <p class="mt-1.5 text-sm font-medium text-danger">
-                            {{ $message }}
-                        </p>
-                        @enderror
-                    </div>
-
-                    <div>
-                        <label class="mb-1.5 block text-sm font-semibold text-accent">
-                            Note
-                        </label>
-
-                        <textarea
-                            wire:model="statusNote"
-                            rows="3"
-                            placeholder="Optional status note..."
-                            class="w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm text-accent outline-none transition placeholder:text-muted-light focus:border-primary focus:ring-2 focus:ring-primary/10"></textarea>
-                    </div>
-
-                    @if (count($statuses) > 0)
-
-                    <button
-                        type="button"
-                        wire:click="updateStatus"
-                        wire:loading.attr="disabled"
-                        class="w-full rounded-xl bg-primary px-4 py-3 text-sm font-bold text-white transition hover:bg-primary-dark disabled:opacity-60">
-                        <span wire:loading.remove>
-                            Update Status
-                        </span>
-
-                        <span wire:loading>
-                            Updating...
-                        </span>
-                    </button>
-
-                    @endif
-
-                    @if (!in_array($order->status, [
-                    OrderStatus::DELIVERED->value,
-                    OrderStatus::CANCELLED->value,
-                    OrderStatus::RETURNED->value,
-                    ], true))
-                    <button
-                        type="button"
-                        wire:click="cancelOrder"
-                        wire:confirm="Are you sure you want to cancel this order?"
-                        class="w-full rounded-xl border border-red-200 bg-white px-4 py-3 text-sm font-bold text-danger transition hover:bg-red-50">
-                        Cancel Order
-                    </button>
-                    @endif
-
-                </div>
-
-            </div>
 
             {{-- Timeline --}}
             <div class="rounded-xl border border-border bg-white shadow-sm">
