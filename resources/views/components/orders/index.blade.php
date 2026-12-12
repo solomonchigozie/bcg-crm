@@ -776,7 +776,7 @@ new
                             </p>
 
                             <p class="mt-0.5 truncate text-[10px] text-muted">
-                                {{ $order->customer->phone }} 路 {{ $order->customer->state }}
+                                {{ $order->customer->phone }} &middot; {{ $order->customer->state }}
                             </p>
                         </td>
 
@@ -787,7 +787,7 @@ new
                             </p>
 
                             <p class="mt-0.5 text-xs font-bold text-accent">
-                                鈧{ number_format((float) $order->total_amount, 0) }}
+                                &#8358;{{ number_format((float) $order->total_amount, 0) }}
                             </p>
                         </td>
 
