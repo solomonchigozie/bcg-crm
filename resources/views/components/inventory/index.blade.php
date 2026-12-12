@@ -56,6 +56,20 @@ new
                 )
                 ->count();
 
+            $lowStockItems = InventoryStock::query()
+                ->with(['product', 'location'])
+                ->join('products', 'products.id', '=', 'inventory_stocks.product_id')
+                ->whereRaw(
+                    'GREATEST(inventory_stocks.quantity - inventory_stocks.reserved_quantity, 0) > 0'
+                )
+                ->whereRaw(
+                    'GREATEST(inventory_stocks.quantity - inventory_stocks.reserved_quantity, 0) <= COALESCE(inventory_stocks.low_stock_threshold, products.low_stock_threshold)'
+                )
+                ->select('inventory_stocks.*')
+                ->orderByRaw('GREATEST(inventory_stocks.quantity - inventory_stocks.reserved_quantity, 0) asc')
+                ->limit(10)
+                ->get();
+
             $heldUnits = (int) InventoryStock::sum('quantity');
 
             $inTransitUnits = (int) StockTransferItem::query()
@@ -83,6 +97,7 @@ new
                 'availableUnits' => $availableUnits,
                 'lowStockCount' => $lowStockCount,
                 'outOfStockCount' => $outOfStockCount,
+                'lowStockItems' => $lowStockItems,
 
                 'heldUnits' => $heldUnits,
                 'inTransitUnits' => $inTransitUnits,
@@ -274,6 +289,39 @@ new
         </div>
 
     </div>
+
+
+    {{-- Low Stock Alerts --}}
+    @if($lowStockItems->isNotEmpty())
+        <div class="overflow-hidden rounded-2xl border border-amber-200 bg-white shadow-sm">
+            <div class="flex items-center justify-between border-b border-amber-100 bg-amber-50 px-5 py-4">
+                <div>
+                    <h2 class="font-semibold text-amber-900">Low Stock Alerts</h2>
+                    <p class="mt-1 text-sm text-amber-800">Locations with available stock at or below their alert threshold.</p>
+                </div>
+                <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">{{ $lowStockCount }} alerts</span>
+            </div>
+            <div class="divide-y divide-border">
+                @foreach($lowStockItems as $stock)
+                    @php
+                        $available = $stock->available_quantity;
+                        $threshold = $stock->low_stock_threshold ?? $stock->product->low_stock_threshold;
+                    @endphp
+                    <div class="flex flex-col gap-2 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                            <p class="text-sm font-semibold text-accent">{{ $stock->product->name }}</p>
+                            <p class="text-xs text-muted">{{ $stock->product->sku }} · {{ $stock->location->name }}</p>
+                        </div>
+                        <div class="flex items-center gap-4 text-sm">
+                            <span class="text-muted">Available: <strong class="text-amber-700">{{ number_format($available) }}</strong></span>
+                            <span class="text-muted">Alert at: <strong class="text-accent">{{ number_format($threshold) }}</strong></span>
+                            <a href="{{ route('inventory.adjust', ['product' => $stock->product_id, 'location' => $stock->location_id]) }}" class="font-semibold text-secondary hover:underline">Configure</a>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    @endif
 
 
     {{-- Stock --}}
