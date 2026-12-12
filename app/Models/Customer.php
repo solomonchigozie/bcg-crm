@@ -23,6 +23,7 @@ class Customer extends Model
         'review_status',
         'review_note',
         'review_updated_by',
+        'review_updated_at',
         'last_order_at',
     ];
 
@@ -30,6 +31,7 @@ class Customer extends Model
     {
         return [
             'last_order_at' => 'datetime',
+            'review_updated_at' => 'datetime',
         ];
     }
 
