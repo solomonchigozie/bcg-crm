@@ -47,7 +47,7 @@ enum OrderStatus: string
      */
     public function allowedTransitions(bool $hasDeliveryAgent = false): array
     {
-        // These statuses are used both before confirmation and during delivery.
+        // These statuses are used both before confirmation and during delivery..
         // When an agent remains assigned, keep delivery-stage options available.
         if ($hasDeliveryAgent && in_array($this, [
             self::NOT_PICKING_CALLS,
