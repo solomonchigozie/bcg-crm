@@ -33,179 +33,148 @@ new
 ?>
 
 <div class="space-y-6">
-
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-
-        <div>
-            <h1 class="text-2xl font-bold text-accent">
-                Stock Transfers
-            </h1>
-
-            <p class="mt-1 text-sm text-muted">
-                Track stock moving between locations and delivery agents.
-            </p>
+    <div class="flex flex-col gap-4 rounded-2xl border border-border bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-6">
+        <div class="flex items-start gap-3">
+            <a
+                href="{{ route('inventory.index') }}"
+                aria-label="Back to inventory"
+                class="mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-white text-lg text-accent transition hover:bg-slate-50"
+            >
+                ←
+            </a>
+            <div>
+                <div class="mb-1 inline-flex items-center gap-2 rounded-full bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-700">
+                    <span class="h-1.5 w-1.5 rounded-full bg-violet-500"></span>
+                    Inventory movement
+                </div>
+                <h1 class="text-2xl font-bold tracking-tight text-accent sm:text-3xl">Stock Transfers</h1>
+                <p class="mt-1 text-sm leading-6 text-muted">Monitor stock dispatched between warehouses, locations and delivery agents.</p>
+            </div>
         </div>
 
         <a
             href="{{ route('inventory.transfers.create') }}"
-            class="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-dark">
-            + New Transfer
+            class="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-dark focus:outline-none focus:ring-4 focus:ring-primary/20"
+        >
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+            New Transfer
         </a>
-
     </div>
 
-
-    <div class="rounded-2xl border border-border bg-white p-4 shadow-sm">
-
-        <select
-            wire:model.live="status"
-            class="rounded-xl border border-border bg-white px-4 py-2.5 text-sm text-accent outline-none focus:border-secondary">
-            <option value="">All Transfers</option>
-            <option value="pending">Pending</option>
-            <option value="dispatched">Dispatched</option>
-            <option value="received">Received</option>
-            <option value="cancelled">Cancelled</option>
-        </select>
-
+    <div class="rounded-2xl border border-border bg-white p-4 shadow-sm sm:flex sm:items-center sm:justify-between sm:px-5">
+        <div class="mb-3 sm:mb-0">
+            <h2 class="text-sm font-semibold text-accent">Filter transfers</h2>
+            <p class="mt-1 text-xs text-muted">Narrow the list by its current status.</p>
+        </div>
+        <div class="w-full sm:w-64">
+            <select
+                wire:model.live="status"
+                aria-label="Filter transfers by status"
+                class="w-full rounded-xl border border-border bg-white px-4 py-3 text-sm text-accent shadow-sm outline-none transition focus:border-secondary focus:ring-4 focus:ring-secondary/10"
+            >
+                <option value="">All Transfers</option>
+                <option value="pending">Pending</option>
+                <option value="dispatched">Dispatched</option>
+                <option value="received">Received</option>
+                <option value="cancelled">Cancelled</option>
+            </select>
+        </div>
     </div>
-
 
     <div class="overflow-hidden rounded-2xl border border-border bg-white shadow-sm">
+        <div class="border-b border-border px-5 py-4 sm:px-6">
+            <h2 class="font-semibold text-accent">Transfer history</h2>
+            <p class="mt-1 text-sm text-muted">Review each transfer, its route, contents and current status.</p>
+        </div>
 
         <div class="overflow-x-auto">
-
             <table class="min-w-full divide-y divide-border">
-
-                <thead class="bg-surface">
-
+                <thead class="bg-slate-50/90">
                     <tr>
-                        <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-muted">Transfer</th>
-                        <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-muted">From</th>
-                        <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-muted">To</th>
-                        <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-muted">Items</th>
-                        <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-muted">Status</th>
-                        <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-muted">Date</th>
-                        <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-muted">Action</th>
+                        <th class="whitespace-nowrap px-5 py-4 text-left text-xs font-semibold uppercase tracking-wide text-muted">Transfer</th>
+                        <th class="whitespace-nowrap px-5 py-4 text-left text-xs font-semibold uppercase tracking-wide text-muted">From</th>
+                        <th class="whitespace-nowrap px-5 py-4 text-left text-xs font-semibold uppercase tracking-wide text-muted">To</th>
+                        <th class="whitespace-nowrap px-5 py-4 text-left text-xs font-semibold uppercase tracking-wide text-muted">Items</th>
+                        <th class="whitespace-nowrap px-5 py-4 text-left text-xs font-semibold uppercase tracking-wide text-muted">Status</th>
+                        <th class="whitespace-nowrap px-5 py-4 text-left text-xs font-semibold uppercase tracking-wide text-muted">Date</th>
+                        <th class="px-5 py-4 text-right text-xs font-semibold uppercase tracking-wide text-muted">Action</th>
                     </tr>
-
                 </thead>
-
                 <tbody class="divide-y divide-border">
-
                     @forelse($transfers as $transfer)
-
-                    <tr class="hover:bg-surface/70">
-
-                        <td class="px-6 py-5">
-
-                            <!-- <p class="font-semibold text-accent">
-                                {{ $transfer->transfer_number }}
-                            </p> -->
-                            <a
-                                href="{{ route('inventory.transfers.show', $transfer) }}"
-                                wire:navigate
-                                class="font-semibold text-accent hover:text-primary">
-                                {{ $transfer->transfer_number }}
-                            </a>
-
-                            @if($transfer->creator)
-                            <p class="mt-1 text-xs text-muted">
-                                Created by {{ $transfer->creator->name }}
-                            </p>
-                            @endif
-
-                        </td>
-
-
-                        <td class="px-6 py-5 text-sm text-accent">
-                            {{ $transfer->fromLocation->name }}
-                        </td>
-
-
-                        <td class="px-6 py-5 text-sm text-accent">
-                            {{ $transfer->toLocation->name }}
-                        </td>
-
-
-                        <td class="px-6 py-5">
-
-                            <p class="text-sm font-semibold text-accent">
-                                {{ $transfer->items->sum('quantity') }} units
-                            </p>
-
-                            <p class="mt-1 text-xs text-muted">
-                                {{ $transfer->items->count() }}
-                                {{ Str::plural('product', $transfer->items->count()) }}
-                            </p>
-
-                        </td>
-
-
-                        <td class="px-6 py-5">
-
-                            @php
-                            $status = $transfer->status->value;
-                            @endphp
-
-                            @if ($status === 'in_transit')
-                            <span class="inline-flex rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">
-                                In Transit
-                            </span>
-                            @elseif ($status === 'received')
-                            <span class="inline-flex rounded-full bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700">
-                                Received
-                            </span>
-                            @elseif ($status === 'cancelled')
-                            <span class="inline-flex rounded-full bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700">
-                                Cancelled
-                            </span>
-                            @else
-                            <span class="inline-flex rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-700">
-                                Pending
-                            </span>
-                            @endif
-
-                        </td>
-
-
-                        <td class="whitespace-nowrap px-6 py-5 text-sm text-muted">
-                            {{ $transfer->created_at->format('M d, Y · h:i A') }}
-
-                        </td>
-                        <td>
-                            <a
-                                href="{{ route('inventory.transfers.show', $transfer) }}"
-                                wire:navigate
-                                class="rounded-lg px-3 py-1.5 text-sm font-semibold text-secondary hover:bg-secondary-light">
-                                View
-                            </a>
-                        </td>
-
-                    </tr>
-
+                        <tr class="transition-colors hover:bg-slate-50/80">
+                            <td class="px-5 py-4">
+                                <a
+                                    href="{{ route('inventory.transfers.show', $transfer) }}"
+                                    wire:navigate
+                                    class="font-semibold text-accent transition hover:text-primary"
+                                >
+                                    {{ $transfer->transfer_number }}
+                                </a>
+                                @if($transfer->creator)
+                                    <p class="mt-1 text-xs text-muted">Created by {{ $transfer->creator->name }}</p>
+                                @endif
+                            </td>
+                            <td class="px-5 py-4">
+                                <div class="flex items-center gap-2 text-sm font-medium text-accent">
+                                    <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">↗</span>
+                                    {{ $transfer->fromLocation->name }}
+                                </div>
+                            </td>
+                            <td class="px-5 py-4">
+                                <div class="flex items-center gap-2 text-sm font-medium text-accent">
+                                    <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">↙</span>
+                                    {{ $transfer->toLocation->name }}
+                                </div>
+                            </td>
+                            <td class="px-5 py-4">
+                                <p class="text-sm font-semibold tabular-nums text-accent">{{ $transfer->items->sum('quantity') }} units</p>
+                                <p class="mt-1 text-xs text-muted">{{ $transfer->items->count() }} {{ Str::plural('product', $transfer->items->count()) }}</p>
+                            </td>
+                            <td class="px-5 py-4">
+                                @php
+                                    $status = $transfer->status->value;
+                                @endphp
+                                @if ($status === 'in_transit')
+                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700"><span class="h-1.5 w-1.5 rounded-full bg-blue-500"></span>In Transit</span>
+                                @elseif ($status === 'received')
+                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Received</span>
+                                @elseif ($status === 'cancelled')
+                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700"><span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>Cancelled</span>
+                                @else
+                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700"><span class="h-1.5 w-1.5 rounded-full bg-slate-500"></span>Pending</span>
+                                @endif
+                            </td>
+                            <td class="whitespace-nowrap px-5 py-4 text-sm text-muted">{{ $transfer->created_at->format('M d, Y · h:i A') }}</td>
+                            <td class="px-5 py-4 text-right">
+                                <a
+                                    href="{{ route('inventory.transfers.show', $transfer) }}"
+                                    wire:navigate
+                                    class="inline-flex items-center rounded-lg px-3 py-2 text-sm font-semibold text-secondary transition hover:bg-secondary-light"
+                                >
+                                    View details
+                                </a>
+                            </td>
+                        </tr>
                     @empty
-
-                    <tr>
-                        <td colspan="6" class="px-6 py-16 text-center text-sm text-muted">
-                            No stock transfers yet.
-                        </td>
-                    </tr>
-
+                        <tr>
+                            <td colspan="7" class="px-6 py-16 text-center">
+                                <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
+                                    <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 7h16M4 12h16M4 17h16"/></svg>
+                                </div>
+                                <p class="mt-3 text-sm font-semibold text-accent">No stock transfers found</p>
+                                <p class="mt-1 text-sm text-muted">New transfers will appear here once stock is dispatched.</p>
+                            </td>
+                        </tr>
                     @endforelse
-
                 </tbody>
-
             </table>
-
         </div>
-
 
         @if($transfers->hasPages())
-        <div class="border-t border-border px-6 py-4">
-            {{ $transfers->links() }}
-        </div>
+            <div class="border-t border-border bg-white px-5 py-4 sm:px-6">
+                {{ $transfers->links() }}
+            </div>
         @endif
-
     </div>
-
 </div>
