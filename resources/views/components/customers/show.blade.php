@@ -11,15 +11,43 @@ class extends Component
 {
     public Customer $customer;
 
+    public string $reviewStatus = 'none';
+
+    public string $reviewNote = '';
+
     public function mount(Customer $customer): void
     {
         $this->authorize('customers.view');
 
-        $this->customer = $customer;
+        $this->customer = $customer->load('reviewUpdatedBy');
+        $this->reviewStatus = $customer->review_status ?? 'none';
+        $this->reviewNote = $customer->review_note ?? '';
+    }
+
+    public function saveCustomerReview(): void
+    {
+        $this->authorize('customers.update');
+
+        $validated = $this->validate([
+            'reviewStatus' => ['required', 'in:none,watchlist,do_not_accept'],
+            'reviewNote' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $this->customer->update([
+            'review_status' => $validated['reviewStatus'] === 'none' ? null : $validated['reviewStatus'],
+            'review_note' => $validated['reviewNote'] ?: null,
+            'review_updated_by' => auth()->id(),
+            'review_updated_at' => now(),
+        ]);
+
+        $this->customer->refresh()->load('reviewUpdatedBy');
+        session()->flash('success', 'Customer review updated successfully.');
     }
 
     public function render()
     {
+        $this->customer->loadMissing('reviewUpdatedBy');
+
         $orders = $this->customer
             ->orders()
             ->with(['items'])
@@ -352,6 +380,62 @@ class extends Component
                         {{ $customer->created_at->format('M d, Y') }}
                     </p>
 
+                </div>
+
+                <div class="border-t border-border pt-5">
+                    <div class="flex items-center justify-between gap-3">
+                        <h3 class="text-sm font-semibold text-accent">Manual Customer Review</h3>
+                        @if($customer->review_status === 'do_not_accept')
+                            <span class="rounded-full bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700">Do Not Accept Orders</span>
+                        @elseif($customer->review_status === 'watchlist')
+                            <span class="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">Watchlist</span>
+                        @else
+                            <span class="rounded-full bg-surface px-2.5 py-1 text-xs font-semibold text-muted">No Manual Flag</span>
+                        @endif
+                    </div>
+
+                    @if($customer->review_note)
+                        <div class="mt-3 rounded-xl bg-surface p-3 text-sm leading-6 text-accent">
+                            {{ $customer->review_note }}
+                        </div>
+                    @endif
+
+                    @can('customers.update')
+                        <form wire:submit="saveCustomerReview" class="mt-4 space-y-3">
+                            <div>
+                                <label for="reviewStatus" class="mb-1.5 block text-xs font-medium text-muted">Review status</label>
+                                <select id="reviewStatus" wire:model="reviewStatus" class="w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm text-accent focus:border-secondary focus:outline-none focus:ring-2 focus:ring-secondary/10">
+                                    <option value="none">No manual flag</option>
+                                    <option value="watchlist">Watchlist</option>
+                                    <option value="do_not_accept">Do Not Accept Orders</option>
+                                </select>
+                                @error('reviewStatus') <p class="mt-1 text-xs text-danger">{{ $message }}</p> @enderror
+                            </div>
+                            <div>
+                                <label for="reviewNote" class="mb-1.5 block text-xs font-medium text-muted">Internal review note</label>
+                                <textarea id="reviewNote" wire:model="reviewNote" rows="3" maxlength="2000" placeholder="Record delivery issues or important customer context..." class="w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm text-accent placeholder:text-muted-light focus:border-secondary focus:outline-none focus:ring-2 focus:ring-secondary/10"></textarea>
+                                @error('reviewNote') <p class="mt-1 text-xs text-danger">{{ $message }}</p> @enderror
+                            </div>
+                            <button type="submit" wire:loading.attr="disabled" class="inline-flex items-center justify-center rounded-lg bg-secondary px-4 py-2 text-sm font-semibold text-white transition hover:bg-secondary-dark disabled:opacity-60">
+                                <span wire:loading.remove wire:target="saveCustomerReview">Save Review</span>
+                                <span wire:loading wire:target="saveCustomerReview">Saving...</span>
+                            </button>
+                        </form>
+                    @endif
+
+                    @if($customer->review_updated_at)
+                        <p class="mt-3 text-xs text-muted">
+                            Last reviewed
+                            @if($customer->reviewUpdatedBy)
+                                by {{ $customer->reviewUpdatedBy->name }}
+                            @endif
+                            on {{ $customer->review_updated_at->format('M d, Y · h:i A') }}
+                        </p>
+                    @endif
+
+                    <p class="mt-3 text-xs leading-5 text-muted">
+                        This is an internal warning flag. It does not automatically block order submissions.
+                    </p>
                 </div>
 
             </div>
