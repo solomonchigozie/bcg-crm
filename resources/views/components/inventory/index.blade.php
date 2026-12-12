@@ -255,12 +255,9 @@ new
                     <div class="flex flex-col gap-3 px-5 py-4 transition hover:bg-amber-50/40 sm:flex-row sm:items-center sm:justify-between sm:px-6">
                         <div>
                             <p class="text-sm font-semibold text-accent">{{ $stock->product->name }}</p>
-                            <p class="text-xs text-muted">
-                                {{ $stock->product->sku }} · {{ $stock->location->name }}
-                                @if($stock->location->type === 'delivery_agent' && $stock->location->deliveryAgent)
-                                    · Agent: {{ $stock->location->deliveryAgent->name }}
-                                @endif
-                            </p>
+                            @if($stock->location->type === 'delivery_agent' && $stock->location->deliveryAgent)
+                                <p class="mt-0.5 text-xs text-muted">{{ $stock->location->deliveryAgent->name }}</p>
+                            @endif
                         </div>
                         <div class="flex items-center gap-4 text-sm">
                             <span class="text-muted">Available: <strong class="{{ $isOutOfStock ? 'text-red-700' : 'text-amber-700' }}">{{ number_format($available) }}</strong></span>
