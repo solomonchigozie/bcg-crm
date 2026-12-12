@@ -899,82 +899,123 @@ default => 'bg-gray-100 text-gray-600',
                 </div>
             </div>
 
-            <div class="grid items-start gap-3 xl:grid-cols-2">
-                <div class="min-w-0">
-                                {{-- High-priority order status controls --}}
-                                <div class="rounded-xl border border-border bg-white p-3 shadow-sm">
-                                    <div class="mb-2 flex items-center justify-between gap-2"><h2 class="text-sm font-bold text-accent">Update Order Status</h2><span class="text-xs font-semibold text-muted">Current: {{ $order->statusLabel() }}</span></div>
-                                    <div class="grid items-end gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(180px,0.8fr)_minmax(220px,1.5fr)_auto_auto]">
-                                        <div>
-                                            <label class="mb-1 block text-xs font-semibold text-muted">New Status</label>
-                                            @if (count($statuses) > 0)
-                                                <select wire:model="status" class="h-9 w-full rounded-lg border border-border bg-white px-3 text-sm text-accent outline-none focus:border-primary focus:ring-1 focus:ring-primary/10">
-                                                    <option value="{{ $order->status }}">{{ $order->statusLabel() }}</option>
-                                                    @foreach ($statuses as $status)<option value="{{ $status->value }}">{{ $status->label() }}</option>@endforeach
-                                                </select>
-                                            @else
-                                                <div class="rounded-lg border border-border bg-surface px-3 py-2 text-sm text-muted">This order has reached a final status.</div>
-                                            @endif
-                                            @error('status')<p class="mt-1 text-xs font-medium text-danger">{{ $message }}</p>@enderror
-                                        </div>
-                                        <div><label class="mb-1 block text-xs font-semibold text-muted">Note (optional)</label><input type="text" wire:model="statusNote" placeholder="Add a status note..." class="h-9 w-full rounded-lg border border-border bg-white px-3 text-sm text-accent outline-none placeholder:text-muted-light focus:border-primary focus:ring-1 focus:ring-primary/10"></div>
-                                        @if (count($statuses) > 0)
-                                            <button type="button" wire:click="updateStatus" wire:loading.attr="disabled" class="h-9 rounded-lg bg-primary px-4 text-sm font-bold text-white transition hover:bg-primary-dark disabled:opacity-60"><span wire:loading.remove wire:target="updateStatus">Update Status</span><span wire:loading wire:target="updateStatus">Updating...</span></button>
-                                        @endif
-                                        @if (!in_array($order->status, [OrderStatus::DELIVERED->value, OrderStatus::CANCELLED->value, OrderStatus::RETURNED->value], true))
-                                            <button type="button" wire:click="cancelOrder" wire:confirm="Are you sure you want to cancel this order?" class="h-9 rounded-lg border border-red-200 bg-white px-4 text-sm font-bold text-danger transition hover:bg-red-50">Cancel Order</button>
-                                        @endif
-                                    </div>
+            <div class="grid items-start gap-4 xl:grid-cols-2">
+                {{-- Customer delivery history --}}
+                <section class="min-w-0 rounded-xl border border-border bg-white p-4 shadow-sm">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                            <h2 class="text-base font-bold text-accent">Customer Delivery History</h2>
+                            <p class="mt-1 text-sm text-muted">Based on all recorded orders for this customer.</p>
+                        </div>
+                        <span class="inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold {{ $customerHistory['badgeClass'] }}">
+                            {{ $customerHistory['classification'] }}
+                        </span>
+                    </div>
+
+                    <div class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                        <div class="rounded-lg border border-border bg-surface px-3 py-3">
+                            <p class="text-xs font-semibold uppercase tracking-wide text-muted">Total Orders</p>
+                            <p class="mt-1 text-xl font-bold text-accent">{{ number_format($customerHistory['total']) }}</p>
+                        </div>
+                        <div class="rounded-lg border border-green-100 bg-green-50 px-3 py-3">
+                            <p class="text-xs font-semibold uppercase tracking-wide text-green-700">Delivered</p>
+                            <p class="mt-1 text-xl font-bold text-green-800">{{ number_format($customerHistory['delivered']) }}</p>
+                        </div>
+                        <div class="rounded-lg border border-red-100 bg-red-50 px-3 py-3">
+                            <p class="text-xs font-semibold uppercase tracking-wide text-red-700">Failed / Returned</p>
+                            <p class="mt-1 text-xl font-bold text-red-800">{{ number_format($customerHistory['failed']) }}</p>
+                        </div>
+                        <div class="rounded-lg border border-amber-100 bg-amber-50 px-3 py-3">
+                            <p class="text-xs font-semibold uppercase tracking-wide text-amber-700">Cancelled</p>
+                            <p class="mt-1 text-xl font-bold text-amber-800">{{ number_format($customerHistory['cancelled']) }}</p>
+                        </div>
+                    </div>
+
+                    @if ($customerHistory['classification'] === 'High Risk')
+                        <p class="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm font-medium leading-5 text-red-800">
+                            Review this customer's previous delivery outcomes carefully before confirming another order.
+                        </p>
+                    @elseif ($customerHistory['classification'] === 'Caution')
+                        <p class="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm font-medium leading-5 text-amber-800">
+                            This customer has a previous failed delivery, return, or cancellation. Review the history before confirmation.
+                        </p>
+                    @elseif ($customerHistory['classification'] === 'New Customer')
+                        <p class="mt-3 text-sm text-muted">This is the first recorded order for this customer.</p>
+                    @endif
+                </section>
+
+                {{-- Order status controls --}}
+                <section class="min-w-0 rounded-xl border border-border bg-white p-4 shadow-sm">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                            <h2 class="text-base font-bold text-accent">Update Order Status</h2>
+                            <p class="mt-1 text-sm text-muted">Change the current stage of this order.</p>
+                        </div>
+                        <span class="inline-flex items-center rounded-full bg-primary-light px-3 py-1.5 text-xs font-bold text-primary-dark">
+                            {{ $order->statusLabel() }}
+                        </span>
+                    </div>
+
+                    <div class="mt-4 space-y-4">
+                        <div>
+                            <label for="order-status" class="mb-1.5 block text-sm font-semibold text-accent">New Status</label>
+                            @if (count($statuses) > 0)
+                                <select
+                                    id="order-status"
+                                    wire:model="status"
+                                    class="block h-11 w-full rounded-lg border border-border bg-surface px-3.5 text-sm text-accent shadow-sm outline-none transition focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10">
+                                    <option value="{{ $order->status }}">{{ $order->statusLabel() }} (Current)</option>
+                                    @foreach ($statuses as $status)
+                                        <option value="{{ $status->value }}">{{ $status->label() }}</option>
+                                    @endforeach
+                                </select>
+                            @else
+                                <div class="flex min-h-11 items-center rounded-lg border border-border bg-surface px-3.5 text-sm text-muted">
+                                    This order has reached a final status.
                                 </div>
-                </div>
-                <div class="min-w-0">
-                    {{-- Customer delivery history --}}
-                                <div class="rounded-xl border border-border bg-white p-3 shadow-sm">
-                                    <div class="flex flex-wrap items-center justify-between gap-2">
-                                        <div>
-                                            <h2 class="font-bold text-accent">Customer Delivery History</h2>
-                                            <p class="mt-0.5 text-xs text-muted">Based on all recorded orders for this customer.</p>
-                                        </div>
-                                        <span class="inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold {{ $customerHistory['badgeClass'] }}">
-                                            {{ $customerHistory['classification'] }}
-                                        </span>
-                                    </div>
-                    
-                                    <div class="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-                                        <div class="rounded-lg bg-surface px-2 py-1.5">
-                                            <p class="text-xs font-semibold uppercase tracking-wide text-muted">Total Orders</p>
-                                            <p class="mt-0.5 text-xl font-bold text-accent">{{ number_format($customerHistory['total']) }}</p>
-                                        </div>
-                                        <div class="rounded-lg bg-green-50 px-2 py-1.5">
-                                            <p class="text-xs font-semibold uppercase tracking-wide text-green-700">Delivered</p>
-                                            <p class="mt-0.5 text-xl font-bold text-green-800">{{ number_format($customerHistory['delivered']) }}</p>
-                                        </div>
-                                        <div class="rounded-lg bg-red-50 px-2 py-1.5">
-                                            <p class="text-xs font-semibold uppercase tracking-wide text-red-700">Failed / Returned</p>
-                                            <p class="mt-0.5 text-xl font-bold text-red-800">{{ number_format($customerHistory['failed']) }}</p>
-                                        </div>
-                                        <div class="rounded-lg bg-amber-50 px-2 py-1.5">
-                                            <p class="text-xs font-semibold uppercase tracking-wide text-amber-700">Cancelled</p>
-                                            <p class="mt-0.5 text-xl font-bold text-amber-800">{{ number_format($customerHistory['cancelled']) }}</p>
-                                        </div>
-                                    </div>
-                    
-                                    @if ($customerHistory['classification'] === 'High Risk')
-                                        <p class="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">
-                                            Review this customer's previous delivery outcomes carefully before confirming another order.
-                                        </p>
-                                    @elseif ($customerHistory['classification'] === 'Caution')
-                                        <p class="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
-                                            This customer has a previous failed delivery, return, or cancellation. Review the history before confirmation.
-                                        </p>
-                                    @elseif ($customerHistory['classification'] === 'New Customer')
-                                        <p class="mt-2 text-xs text-muted">This is the first recorded order for this customer.</p>
-                                    @endif
-                                </div>
-                </div>
+                            @endif
+                            @error('status')
+                                <p class="mt-1.5 text-sm font-medium text-danger">{{ $message }}</p>
+                            @enderror
+                        </div>
+
+                        <div>
+                            <label for="order-status-note" class="mb-1.5 block text-sm font-semibold text-accent">Status Note <span class="font-normal text-muted">(optional)</span></label>
+                            <input
+                                id="order-status-note"
+                                type="text"
+                                wire:model="statusNote"
+                                placeholder="Add a note about this status change"
+                                class="block h-11 w-full rounded-lg border border-border bg-surface px-3.5 text-sm text-accent shadow-sm outline-none transition placeholder:text-muted-light focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10">
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2 border-t border-border pt-4">
+                            @if (count($statuses) > 0)
+                                <button
+                                    type="button"
+                                    wire:click="updateStatus"
+                                    wire:loading.attr="disabled"
+                                    class="inline-flex h-10 items-center justify-center rounded-lg bg-primary px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60">
+                                    <span wire:loading.remove wire:target="updateStatus">Update Status</span>
+                                    <span wire:loading wire:target="updateStatus">Updating...</span>
+                                </button>
+                            @endif
+
+                            @if (!in_array($order->status, [OrderStatus::DELIVERED->value, OrderStatus::CANCELLED->value, OrderStatus::RETURNED->value], true))
+                                <button
+                                    type="button"
+                                    wire:click="cancelOrder"
+                                    wire:confirm="Are you sure you want to cancel this order?"
+                                    class="inline-flex h-10 items-center justify-center rounded-lg border border-red-200 bg-white px-4 text-sm font-semibold text-danger transition hover:bg-red-50">
+                                    Cancel Order
+                                </button>
+                            @endif
+                        </div>
+                    </div>
+                </section>
             </div>
 
-<div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+            <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
 
         {{-- Main --}}
         <div class="space-y-3">
