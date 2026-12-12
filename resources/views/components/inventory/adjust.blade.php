@@ -125,177 +125,150 @@ class extends Component
 ?>
 
 <div class="mx-auto max-w-3xl space-y-6">
-
-    <div class="flex items-center gap-3">
-
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-center">
         <a
             href="{{ route('inventory.index') }}"
-            class="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-white text-muted hover:bg-surface"
+            aria-label="Back to inventory"
+            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border bg-white text-lg text-accent shadow-sm transition hover:border-secondary hover:bg-surface"
         >
             ←
         </a>
-
-        <div>
-            <h1 class="text-2xl font-bold text-accent">
-                Adjust Stock
-            </h1>
-
-            <p class="mt-1 text-sm text-muted">
-                Correct a physical stock count while keeping an audit record.
-            </p>
+        <div class="min-w-0">
+            <div class="mb-1 inline-flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
+                <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
+                Inventory operation
+            </div>
+            <h1 class="text-2xl font-bold tracking-tight text-accent sm:text-3xl">Adjust Stock</h1>
+            <p class="mt-1 text-sm leading-6 text-muted">Update the physical count for a product at a specific location and maintain an audit record.</p>
         </div>
-
     </div>
 
-
     @if(session('success'))
-
-        <div class="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-medium text-success">
-            {{ session('success') }}
+        <div class="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3.5 text-sm text-emerald-800" role="status">
+            <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 font-bold">✓</span>
+            <p class="font-medium">{{ session('success') }}</p>
         </div>
-
     @endif
 
+    <div class="overflow-hidden rounded-2xl border border-border bg-white shadow-sm">
+        <div class="border-b border-border bg-slate-50/70 px-5 py-5 sm:px-7">
+            <h2 class="font-semibold text-accent">Stock adjustment details</h2>
+            <p class="mt-1 text-sm text-muted">Choose the stock record, enter the counted quantity and provide a reason for the adjustment.</p>
+        </div>
 
-    <div class="rounded-2xl border border-border bg-white p-6 shadow-sm">
-
-        <form wire:submit="save" class="space-y-6">
-
+        <form wire:submit="save" class="space-y-6 p-5 sm:p-7">
             <div class="grid gap-5 sm:grid-cols-2">
-
-                <div>
-                    <label class="mb-2 block text-sm font-medium text-accent">
-                        Product
-                    </label>
-
+                <div class="space-y-2">
+                    <label class="block text-sm font-semibold text-accent">Product <span class="text-danger">*</span></label>
                     <select
                         wire:model.live="product_id"
-                        class="w-full rounded-xl border border-border bg-white px-4 py-3 text-sm text-accent outline-none focus:border-secondary"
+                        class="w-full rounded-xl border border-border bg-white px-4 py-3 text-sm text-accent shadow-sm outline-none transition focus:border-secondary focus:ring-4 focus:ring-secondary/10"
                     >
                         <option value="">Select product</option>
-
                         @foreach($products as $product)
-                            <option value="{{ $product->id }}">
-                                {{ $product->name }} — {{ $product->sku }}
-                            </option>
+                            <option value="{{ $product->id }}">{{ $product->name }} — {{ $product->sku }}</option>
                         @endforeach
                     </select>
-
                     @error('product_id')
-                        <p class="mt-1 text-xs text-danger">{{ $message }}</p>
+                        <p class="text-xs font-medium text-danger">{{ $message }}</p>
                     @enderror
                 </div>
 
-
-                <div>
-                    <label class="mb-2 block text-sm font-medium text-accent">
-                        Location
-                    </label>
-
+                <div class="space-y-2">
+                    <label class="block text-sm font-semibold text-accent">Location <span class="text-danger">*</span></label>
                     <select
                         wire:model.live="location_id"
-                        class="w-full rounded-xl border border-border bg-white px-4 py-3 text-sm text-accent outline-none focus:border-secondary"
+                        class="w-full rounded-xl border border-border bg-white px-4 py-3 text-sm text-accent shadow-sm outline-none transition focus:border-secondary focus:ring-4 focus:ring-secondary/10"
                     >
                         <option value="">Select location</option>
-
                         @foreach($locations as $location)
-                            <option value="{{ $location->id }}">
-                                {{ $location->name }}
-                            </option>
+                            <option value="{{ $location->id }}">{{ $location->name }}</option>
                         @endforeach
                     </select>
-
                     @error('location_id')
-                        <p class="mt-1 text-xs text-danger">{{ $message }}</p>
+                        <p class="text-xs font-medium text-danger">{{ $message }}</p>
                     @enderror
                 </div>
-
             </div>
 
-
-            <div class="rounded-xl bg-surface p-4">
-
-                <p class="text-xs font-medium uppercase tracking-wide text-muted">
-                    Physical Quantity
-                </p>
-
+            <div class="rounded-2xl border border-blue-100 bg-blue-50/60 p-4 sm:p-5">
+                <div class="mb-3 flex items-center justify-between gap-3">
+                    <div>
+                        <label class="block text-sm font-semibold text-accent">Physical quantity <span class="text-danger">*</span></label>
+                        <p class="mt-1 text-xs text-muted">Enter the actual number of units counted at this location.</p>
+                    </div>
+                    <span class="rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-blue-700">Units</span>
+                </div>
                 <input
                     type="number"
                     min="0"
                     wire:model="new_quantity"
-                    class="mt-2 w-full rounded-xl border border-border bg-white px-4 py-3 text-lg font-semibold text-accent outline-none focus:border-secondary"
+                    class="w-full rounded-xl border border-border bg-white px-4 py-3 text-lg font-bold tabular-nums text-accent shadow-sm outline-none transition focus:border-secondary focus:ring-4 focus:ring-secondary/10"
                 >
-
-                <p class="mt-2 text-xs text-muted">
-                    Enter the actual quantity physically counted at this location.
-                </p>
-
                 @error('new_quantity')
-                    <p class="mt-1 text-xs text-danger">{{ $message }}</p>
+                    <p class="mt-2 text-xs font-medium text-danger">{{ $message }}</p>
                 @enderror
-
             </div>
 
-
-            <div class="rounded-xl border border-border bg-white p-4">
-                <label class="mb-2 block text-sm font-medium text-accent">
-                    Low-Stock Alert Threshold
-                </label>
-                <input
-                    type="number"
-                    min="0"
-                    wire:model="low_stock_threshold"
-                    placeholder="Use product default"
-                    class="w-full rounded-xl border border-border bg-white px-4 py-3 text-sm text-accent outline-none focus:border-secondary"
-                >
-                <p class="mt-2 text-xs text-muted">
-                    Optional location-specific threshold. Leave empty to use the product default
-                    ({{ $productDefaultThreshold ?? '—' }}).
-                </p>
+            <div class="space-y-2 rounded-2xl border border-border p-4 sm:p-5">
+                <div>
+                    <label class="block text-sm font-semibold text-accent">Low-stock alert threshold</label>
+                    <p class="mt-1 text-xs leading-5 text-muted">Set a location-specific alert level, or leave it empty to use the product's default threshold.</p>
+                </div>
+                <div class="relative max-w-sm">
+                    <input
+                        type="number"
+                        min="0"
+                        wire:model="low_stock_threshold"
+                        placeholder="Use product default"
+                        class="w-full rounded-xl border border-border bg-white px-4 py-3 text-sm text-accent shadow-sm outline-none transition placeholder:text-muted-light focus:border-secondary focus:ring-4 focus:ring-secondary/10"
+                    >
+                    <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted">Units</span>
+                </div>
+                <p class="text-xs text-muted">Product default: <span class="font-semibold text-accent">{{ $productDefaultThreshold ?? '—' }}</span></p>
                 @error('low_stock_threshold')
-                    <p class="mt-1 text-xs text-danger">{{ $message }}</p>
+                    <p class="text-xs font-medium text-danger">{{ $message }}</p>
                 @enderror
             </div>
 
-
-            <div>
-                <label class="mb-2 block text-sm font-medium text-accent">
-                    Reason
-                </label>
-
+            <div class="space-y-2">
+                <label class="block text-sm font-semibold text-accent">Reason for adjustment <span class="text-danger">*</span></label>
                 <textarea
                     wire:model="reason"
                     rows="3"
                     placeholder="e.g. Physical count found 3 damaged units"
-                    class="w-full rounded-xl border border-border bg-white px-4 py-3 text-sm text-accent outline-none focus:border-secondary"
+                    class="w-full resize-y rounded-xl border border-border bg-white px-4 py-3 text-sm text-accent shadow-sm outline-none transition placeholder:text-muted-light focus:border-secondary focus:ring-4 focus:ring-secondary/10"
                 ></textarea>
-
-                @error('reason')
-                    <p class="mt-1 text-xs text-danger">{{ $message }}</p>
-                @enderror
+                <div class="flex items-center justify-between gap-3">
+                    @error('reason')
+                        <p class="text-xs font-medium text-danger">{{ $message }}</p>
+                    @else
+                        <p class="text-xs text-muted">Explain why the recorded quantity is being changed.</p>
+                    @enderror
+                    <span class="shrink-0 text-xs text-muted">Max. 1,000 characters</span>
+                </div>
             </div>
 
-
-            <div class="flex justify-end gap-3 border-t border-border pt-5">
-
+            <div class="flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-end">
                 <a
                     href="{{ route('inventory.index') }}"
-                    class="rounded-xl border border-border px-5 py-2.5 text-sm font-semibold text-muted hover:bg-surface"
+                    class="inline-flex items-center justify-center rounded-xl border border-border bg-white px-5 py-3 text-sm font-semibold text-accent transition hover:bg-slate-50"
                 >
                     Cancel
                 </a>
-
                 <button
                     type="submit"
-                    class="rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-dark"
+                    class="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-dark focus:outline-none focus:ring-4 focus:ring-primary/20"
                 >
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14m-6-6 6 6-6 6"/></svg>
                     Save Adjustment
                 </button>
-
             </div>
-
         </form>
-
     </div>
 
+    <div class="flex items-start gap-3 rounded-xl border border-amber-100 bg-amber-50/70 px-4 py-3.5">
+        <svg class="mt-0.5 h-5 w-5 shrink-0 text-amber-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 9v4m0 4h.01M10.3 4.8 2.9 18a1.5 1.5 0 0 0 1.3 2.2h15.6a1.5 1.5 0 0 0 1.3-2.2l-7.4-13.2a1.9 1.9 0 0 0-3.4 0Z"/></svg>
+        <p class="text-xs leading-5 text-amber-900">Stock adjustments replace the recorded physical quantity. Make sure the entered figure matches the actual count before saving.</p>
+    </div>
 </div>
