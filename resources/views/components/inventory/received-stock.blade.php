@@ -1,11 +1,11 @@
 <?php
 
-use App\\Models\\InventoryTransaction;
-use App\\Models\\Location;
-use App\\Models\\Product;
-use Livewire\\Attributes\\Layout;
-use Livewire\\Component;
-use Livewire\\WithPagination;
+use App\Models\InventoryTransaction;
+use App\Models\Location;
+use App\Models\Product;
+use Livewire\Attributes\Layout;
+use Livewire\Component;
+use Livewire\WithPagination;
 
 new
     #[Layout('components.layouts.app')]
