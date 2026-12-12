@@ -17,6 +17,10 @@ class extends Component
 
     public int $new_quantity = 0;
 
+    public ?int $low_stock_threshold = null;
+
+    public ?int $productDefaultThreshold = null;
+
     public string $reason = '';
 
     public function mount(?int $product = null, ?int $location = null): void
@@ -32,6 +36,10 @@ class extends Component
                 ->first();
 
             $this->new_quantity = $stock?->quantity ?? 0;
+        $this->low_stock_threshold = $stock?->low_stock_threshold;
+        $this->productDefaultThreshold = Product::find($this->product_id)?->low_stock_threshold;
+            $this->low_stock_threshold = $stock?->low_stock_threshold;
+            $this->productDefaultThreshold = Product::find($product)?->low_stock_threshold;
         }
     }
 
@@ -66,6 +74,7 @@ class extends Component
             'product_id' => ['required', 'integer', 'exists:products,id'],
             'location_id' => ['required', 'integer', 'exists:locations,id'],
             'new_quantity' => ['required', 'integer', 'min:0'],
+            'low_stock_threshold' => ['nullable', 'integer', 'min:0'],
             'reason' => ['required', 'string', 'max:1000'],
         ]);
 
@@ -78,6 +87,21 @@ class extends Component
             newQuantity: $validated['new_quantity'],
             reason: $validated['reason'],
         );
+
+        $stock = InventoryStock::firstOrCreate(
+            [
+                'product_id' => $product->id,
+                'location_id' => $location->id,
+            ],
+            [
+                'quantity' => 0,
+                'reserved_quantity' => 0,
+            ]
+        );
+
+        $stock->update([
+            'low_stock_threshold' => $validated['low_stock_threshold'],
+        ]);
 
         session()->flash(
             'success',
@@ -210,6 +234,27 @@ class extends Component
                     <p class="mt-1 text-xs text-danger">{{ $message }}</p>
                 @enderror
 
+            </div>
+
+
+            <div class="rounded-xl border border-border bg-white p-4">
+                <label class="mb-2 block text-sm font-medium text-accent">
+                    Low-Stock Alert Threshold
+                </label>
+                <input
+                    type="number"
+                    min="0"
+                    wire:model="low_stock_threshold"
+                    placeholder="Use product default"
+                    class="w-full rounded-xl border border-border bg-white px-4 py-3 text-sm text-accent outline-none focus:border-secondary"
+                >
+                <p class="mt-2 text-xs text-muted">
+                    Optional location-specific threshold. Leave empty to use the product default
+                    ({{ $productDefaultThreshold ?? '—' }}).
+                </p>
+                @error('low_stock_threshold')
+                    <p class="mt-1 text-xs text-danger">{{ $message }}</p>
+                @enderror
             </div>
 
 
