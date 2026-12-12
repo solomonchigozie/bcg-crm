@@ -995,6 +995,7 @@ default => 'bg-gray-100 text-gray-600',
                 </section>
             </div>
 
+            <div class="grid items-start gap-4 xl:grid-cols-2">
                 {{-- Customer delivery history --}}
                 <section class="min-w-0 rounded-xl border border-border bg-white p-4 shadow-sm">
                     <div class="flex flex-wrap items-start justify-between gap-3">
