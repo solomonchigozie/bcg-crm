@@ -55,7 +55,7 @@ new
             }
 
             $this->order->load([
-                'customer',
+                'customer.reviewUpdatedBy',
                 'offer',
                 'items.product',
                 'statusHistory.user',
@@ -189,6 +189,7 @@ new
             $customer->review_status = $this->reviewStatus === 'none' ? null : $this->reviewStatus;
             $customer->review_note = $this->reviewNote ?: null;
             $customer->review_updated_by = auth()->id();
+            $customer->review_updated_at = now();
             $customer->save();
 
             $this->order->setRelation('customer', $customer->fresh(['reviewUpdatedBy']));
@@ -1038,7 +1039,7 @@ default => 'bg-gray-100 text-gray-600',
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             @if ($order->customer->reviewUpdatedBy)
                                 <p class="text-xs text-muted">Last updated by {{ $order->customer->reviewUpdatedBy->name }}
-                                    @if ($order->customer->updated_at) · {{ $order->customer->updated_at->format('M j, Y g:i A') }} @endif
+                                    @if ($order->customer->review_updated_at) · {{ $order->customer->review_updated_at->format('M j, Y g:i A') }} @endif
                                 </p>
                             @else
                                 <span></span>
