@@ -936,13 +936,7 @@ default => 'bg-gray-100 text-gray-600',
                             <p class="mt-1 text-base font-semibold text-accent">{{ $order->offer_name }}</p>
                         </div>
 
-                        <div class="rounded-lg bg-surface px-3.5 py-3">
-                            <p class="text-base font-semibold text-muted">Payment</p>
-                            <p class="mt-1 text-base font-semibold text-accent">Pay on Delivery</p>
-                            <p class="mt-0.5 text-base text-muted">{{ ucfirst($order->payment_status) }}</p>
-                        </div>
-
-                        <div class="rounded-lg bg-primary-light px-3.5 py-3 sm:col-span-2">
+                        <div class="rounded-lg bg-primary-light px-3.5 py-3">
                             <p class="text-base font-semibold text-primary-dark">Order Total</p>
                             <p class="mt-1 text-base font-bold text-primary-dark">₦{{ number_format((float) $order->total_amount, 2) }}</p>
                         </div>
