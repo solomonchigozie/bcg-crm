@@ -16,7 +16,9 @@ class extends Component
 
     public string $search = '';
 
-    public string $agentId = '';
+    public string $agentSearch = '';
+
+    public string $state = '';
 
     public string $productId = '';
 
@@ -27,7 +29,12 @@ class extends Component
         $this->resetPage();
     }
 
-    public function updatedAgentId(): void
+    public function updatedAgentSearch(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedState(): void
     {
         $this->resetPage();
     }
@@ -46,7 +53,8 @@ class extends Component
     {
         $this->reset([
             'search',
-            'agentId',
+            'agentSearch',
+            'state',
             'productId',
             'stockStatus',
         ]);
@@ -60,8 +68,15 @@ class extends Component
             ->join('products', 'products.id', '=', 'inventory_stocks.product_id')
             ->join('locations', 'locations.id', '=', 'inventory_stocks.location_id')
             ->where('locations.type', 'delivery_agent')
-            ->when($this->agentId !== '', function (Builder $query) {
-                $query->where('locations.delivery_agent_id', $this->agentId);
+            ->when(trim($this->agentSearch) !== '', function (Builder $query) {
+                $agentSearch = '%' . trim($this->agentSearch) . '%';
+
+                $query->whereHas('location.deliveryAgent', function (Builder $query) use ($agentSearch) {
+                    $query->where('name', 'like', $agentSearch);
+                });
+            })
+            ->when($this->state !== '', function (Builder $query) {
+                $query->where('locations.state', $this->state);
             })
             ->when($this->productId !== '', function (Builder $query) {
                 $query->where('inventory_stocks.product_id', $this->productId);
@@ -122,6 +137,14 @@ class extends Component
                 ->whereHas('location')
                 ->orderBy('name')
                 ->get(),
+            'states' => InventoryStock::query()
+                ->join('locations', 'locations.id', '=', 'inventory_stocks.location_id')
+                ->where('locations.type', 'delivery_agent')
+                ->whereNotNull('locations.state')
+                ->where('locations.state', '<>', '')
+                ->distinct()
+                ->orderBy('locations.state')
+                ->pluck('locations.state'),
             'products' => Product::query()
                 ->orderBy('name')
                 ->get(),
@@ -181,16 +204,26 @@ class extends Component
     <section class="overflow-hidden rounded-2xl border border-border bg-white shadow-sm">
         <div class="border-b border-border bg-slate-50/70 px-5 py-4 sm:px-6">
             <h2 class="font-semibold text-accent">Find agent stock</h2>
-            <p class="mt-1 text-sm text-muted">Filter by delivery agent, product or stock condition. You can combine filters.</p>
+            <p class="mt-1 text-sm text-muted">Filter by agent name, state, product or stock condition. You can combine filters.</p>
         </div>
 
-        <div class="grid gap-4 p-5 sm:grid-cols-2 xl:grid-cols-4 sm:p-6">
+        <div class="grid gap-4 p-5 sm:grid-cols-2 xl:grid-cols-5 sm:p-6">
             <div class="space-y-1.5">
                 <label class="block text-xs font-semibold uppercase tracking-wide text-muted">Delivery agent</label>
-                <select wire:model.live="agentId" class="w-full rounded-xl border border-border bg-white px-3 py-3 text-sm text-accent outline-none transition focus:border-secondary focus:ring-4 focus:ring-secondary/10">
-                    <option value="">All agents</option>
+                <input type="text" wire:model.live.debounce.300ms="agentSearch" list="delivery-agent-options" placeholder="Type an agent name..." autocomplete="off" class="w-full rounded-xl border border-border bg-white px-3 py-3 text-sm text-accent outline-none transition focus:border-secondary focus:ring-4 focus:ring-secondary/10">
+                <datalist id="delivery-agent-options">
                     @foreach($agents as $agent)
-                        <option value="{{ $agent->id }}">{{ $agent->name }}</option>
+                        <option value="{{ $agent->name }}"></option>
+                    @endforeach
+                </datalist>
+            </div>
+
+            <div class="space-y-1.5">
+                <label class="block text-xs font-semibold uppercase tracking-wide text-muted">State</label>
+                <select wire:model.live="state" class="w-full rounded-xl border border-border bg-white px-3 py-3 text-sm text-accent outline-none transition focus:border-secondary focus:ring-4 focus:ring-secondary/10">
+                    <option value="">All states</option>
+                    @foreach($states as $stateOption)
+                        <option value="{{ $stateOption }}">{{ $stateOption }}</option>
                     @endforeach
                 </select>
             </div>
