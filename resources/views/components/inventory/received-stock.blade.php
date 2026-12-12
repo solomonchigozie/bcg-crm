@@ -52,7 +52,9 @@ new
                     });
                 });
 
-            $summary = (clone $query)->selectRaw('COUNT(*) as entries, COALESCE(SUM(quantity), 0) as units')->first();
+            $summary = (clone $query)->toBase()
+                ->selectRaw('COUNT(*) as entries, COALESCE(SUM(quantity), 0) as units')
+                ->first();
 
             return $this->view([
                 'transactions' => $query->latest('created_at')->paginate(25),
