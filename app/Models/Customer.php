@@ -19,6 +19,9 @@ class Customer extends Model
         'state',
         'landmark',
         'notes',
+        'review_status',
+        'review_note',
+        'review_updated_by',
         'last_order_at',
     ];
 
@@ -27,6 +30,11 @@ class Customer extends Model
         return [
             'last_order_at' => 'datetime',
         ];
+    }
+
+    public function reviewUpdatedBy(): \\Illuminate\\Database\\Eloquent\\Relations\\BelongsTo
+    {
+        return $this->belongsTo(User::class, 'review_updated_by');
     }
 
     public function orders(): HasMany
