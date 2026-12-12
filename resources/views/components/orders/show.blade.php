@@ -23,6 +23,10 @@ new
 
         public string $deliveryFee = '0';
 
+        public string $reviewStatus = 'none';
+
+        public string $reviewNote = '';
+
         public bool $showAssignmentModal = false;
 
         public ?int $selectedDeliveryAgentId = null;
@@ -68,6 +72,8 @@ new
                 : $this->order->status;
 
             $this->deliveryFee = (string) ((float) ($this->order->delivery_fee ?? 0));
+            $this->reviewStatus = $this->order->customer->review_status ?: 'none';
+            $this->reviewNote = (string) ($this->order->customer->review_note ?? '');
         }
 
         public function openReassignmentModal(): void
@@ -168,6 +174,26 @@ new
                     'We could not reassign this order. Please try again.'
                 );
             }
+        }
+
+        public function saveCustomerReview(): void
+        {
+            $this->authorize('customers.update');
+
+            $this->validate([
+                'reviewStatus' => ['required', 'in:none,watchlist,do_not_accept'],
+                'reviewNote' => ['nullable', 'string', 'max:2000'],
+            ]);
+
+            $customer = $this->order->customer;
+            $customer->review_status = $this->reviewStatus === 'none' ? null : $this->reviewStatus;
+            $customer->review_note = $this->reviewNote ?: null;
+            $customer->review_updated_by = auth()->id();
+            $customer->save();
+
+            $this->order->setRelation('customer', $customer->fresh(['reviewUpdatedBy']));
+
+            session()->flash('success', 'Customer review status saved successfully.');
         }
 
         public function updateStatus(): void
@@ -970,6 +996,68 @@ default => 'bg-gray-100 text-gray-600',
 
 
 
+            </div>
+
+            {{-- Manual customer review --}}
+            <div class="rounded-xl border border-border bg-white p-4 shadow-sm">
+                <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                        <h2 class="font-bold text-accent">Manual Customer Review</h2>
+                        <p class="mt-0.5 text-xs text-muted">Management override, independent of automatic delivery history.</p>
+                    </div>
+                    @if ($order->customer->review_status === 'do_not_accept')
+                        <span class="rounded-full border border-red-200 bg-red-50 px-3 py-1 text-xs font-bold text-red-800">Do Not Accept Orders</span>
+                    @elseif ($order->customer->review_status === 'watchlist')
+                        <span class="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">Watchlist</span>
+                    @else
+                        <span class="rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-xs font-semibold text-gray-700">No Manual Flag</span>
+                    @endif
+                </div>
+
+                @if (auth()->user()->can('customers.update'))
+                    <form wire:submit="saveCustomerReview" class="mt-3 space-y-3">
+                        <div class="grid gap-3 sm:grid-cols-[220px_minmax(0,1fr)]">
+                            <div>
+                                <label for="customer-review-status" class="mb-1 block text-xs font-semibold text-muted">Review Status</label>
+                                <select id="customer-review-status" wire:model="reviewStatus"
+                                    class="w-full rounded-lg border border-border bg-white px-3 py-2 text-sm text-accent focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary">
+                                    <option value="none">No manual flag</option>
+                                    <option value="watchlist">Watchlist</option>
+                                    <option value="do_not_accept">Do Not Accept Orders</option>
+                                </select>
+                                @error('reviewStatus') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
+                            </div>
+                            <div>
+                                <label for="customer-review-note" class="mb-1 block text-xs font-semibold text-muted">Internal Review Note</label>
+                                <textarea id="customer-review-note" wire:model="reviewNote" rows="2" maxlength="2000"
+                                    placeholder="Record why this customer was flagged or any instructions for the team..."
+                                    class="w-full rounded-lg border border-border bg-white px-3 py-2 text-sm text-accent placeholder:text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"></textarea>
+                                @error('reviewNote') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            @if ($order->customer->reviewUpdatedBy)
+                                <p class="text-xs text-muted">Last updated by {{ $order->customer->reviewUpdatedBy->name }}
+                                    @if ($order->customer->updated_at) · {{ $order->customer->updated_at->format('M j, Y g:i A') }} @endif
+                                </p>
+                            @else
+                                <span></span>
+                            @endif
+                            <button type="submit" wire:loading.attr="disabled" wire:target="saveCustomerReview"
+                                class="inline-flex items-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-dark disabled:opacity-60">
+                                <span wire:loading.remove wire:target="saveCustomerReview">Save Review</span>
+                                <span wire:loading wire:target="saveCustomerReview">Saving...</span>
+                            </button>
+                        </div>
+                    </form>
+                @else
+                    @if ($order->customer->review_note)
+                        <p class="mt-3 whitespace-pre-line rounded-lg bg-surface px-3 py-2 text-sm text-accent">{{ $order->customer->review_note }}</p>
+                    @endif
+                    @if ($order->customer->reviewUpdatedBy)
+                        <p class="mt-2 text-xs text-muted">Last updated by {{ $order->customer->reviewUpdatedBy->name }}</p>
+                    @endif
+                @endif
             </div>
 
             {{-- Customer delivery history --}}
