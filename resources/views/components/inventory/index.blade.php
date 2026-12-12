@@ -42,7 +42,6 @@ new
             // Location-level alerts use available stock, not physical stock.
             // A location override takes precedence over the product default.
             $lowStockCount = InventoryStock::query()
-                ->whereHas('location', fn ($query) => $query->where('type', '!=', 'delivery_agent'))
                 ->join('products', 'products.id', '=', 'inventory_stocks.product_id')
                 ->whereRaw(
                     'GREATEST(inventory_stocks.quantity - inventory_stocks.reserved_quantity, 0) > 0'
@@ -60,8 +59,7 @@ new
                 ->count();
 
             $lowStockItems = InventoryStock::query()
-                ->whereHas('location', fn ($query) => $query->where('type', '!=', 'delivery_agent'))
-                ->with(['product', 'location'])
+                ->with(['product', 'location.deliveryAgent'])
                 ->join('products', 'products.id', '=', 'inventory_stocks.product_id')
                 ->whereRaw(
                     'GREATEST(inventory_stocks.quantity - inventory_stocks.reserved_quantity, 0) > 0'
@@ -250,7 +248,12 @@ new
                     <div class="flex flex-col gap-3 px-5 py-4 transition hover:bg-amber-50/40 sm:flex-row sm:items-center sm:justify-between sm:px-6">
                         <div>
                             <p class="text-sm font-semibold text-accent">{{ $stock->product->name }}</p>
-                            <p class="text-xs text-muted">{{ $stock->product->sku }} · {{ $stock->location->name }}</p>
+                            <p class="text-xs text-muted">
+                                {{ $stock->product->sku }} · {{ $stock->location->name }}
+                                @if($stock->location->type === 'delivery_agent' && $stock->location->deliveryAgent)
+                                    · Agent: {{ $stock->location->deliveryAgent->name }}
+                                @endif
+                            </p>
                         </div>
                         <div class="flex items-center gap-4 text-sm">
                             <span class="text-muted">Available: <strong class="text-amber-700">{{ number_format($available) }}</strong></span>
