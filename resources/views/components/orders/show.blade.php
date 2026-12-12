@@ -1451,6 +1451,77 @@ default => 'bg-gray-100 text-gray-600',
 
                 </div>
 
+            {{-- Manual customer review --}}
+            <section class="mt-3 overflow-hidden rounded-xl border border-border bg-white shadow-sm">
+                <div class="flex flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-3">
+                    <div>
+                        <h2 class="text-base font-bold text-accent">Manual Customer Review</h2>
+                        <p class="mt-1 text-sm text-muted">Management override, independent of automatic delivery history.</p>
+                    </div>
+                    @if ($order->customer->review_status === 'do_not_accept')
+                        <span class="inline-flex items-center rounded-full border border-red-200 bg-red-50 px-3 py-1 text-xs font-semibold text-red-800">Do Not Accept Orders</span>
+                    @elseif ($order->customer->review_status === 'watchlist')
+                        <span class="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">Watchlist</span>
+                    @else
+                        <span class="inline-flex items-center rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-xs font-semibold text-gray-700">No Manual Flag</span>
+                    @endif
+                </div>
+
+                <div class="p-4">
+                    @if (auth()->user()->can('customers.update'))
+                        <form wire:submit="saveCustomerReview" class="space-y-3">
+                            <div>
+                                <label for="customer-review-status" class="mb-1.5 block text-sm font-semibold text-accent">Review Status</label>
+                                <select id="customer-review-status" wire:model="reviewStatus"
+                                    class="block h-11 w-full rounded-lg border border-border bg-surface px-3.5 text-sm text-accent shadow-sm outline-none transition focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10">
+                                    <option value="none">No manual flag</option>
+                                    <option value="watchlist">Watchlist</option>
+                                    <option value="do_not_accept">Do Not Accept Orders</option>
+                                </select>
+                                @error('reviewStatus')
+                                    <p class="mt-1.5 text-sm text-red-600">{{ $message }}</p>
+                                @enderror
+                            </div>
+
+                            <div>
+                                <label for="customer-review-note" class="mb-1.5 block text-sm font-semibold text-accent">Internal Review Note</label>
+                                <textarea id="customer-review-note" wire:model="reviewNote" rows="2" maxlength="2000"
+                                    placeholder="Record why this customer was flagged or any instructions for the team..."
+                                    class="block w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm text-accent shadow-sm outline-none transition placeholder:text-muted focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10"></textarea>
+                                @error('reviewNote')
+                                    <p class="mt-1.5 text-sm text-red-600">{{ $message }}</p>
+                                @enderror
+                            </div>
+
+                            <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+                                @if ($order->customer->reviewUpdatedBy)
+                                    <p class="text-sm text-muted">
+                                        Last updated by {{ $order->customer->reviewUpdatedBy->name }}
+                                        @if ($order->customer->review_updated_at)
+                                            · {{ $order->customer->review_updated_at->format('M j, Y g:i A') }}
+                                        @endif
+                                    </p>
+                                @else
+                                    <span></span>
+                                @endif
+                                <button type="submit" wire:loading.attr="disabled" wire:target="saveCustomerReview"
+                                    class="inline-flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60">
+                                    <span wire:loading.remove wire:target="saveCustomerReview">Save Review</span>
+                                    <span wire:loading wire:target="saveCustomerReview">Saving...</span>
+                                </button>
+                            </div>
+                        </form>
+                    @else
+                        @if ($order->customer->review_note)
+                            <p class="whitespace-pre-line rounded-lg bg-surface px-3 py-2.5 text-sm text-accent">{{ $order->customer->review_note }}</p>
+                        @endif
+                        @if ($order->customer->reviewUpdatedBy)
+                            <p class="mt-2 text-sm text-muted">Last updated by {{ $order->customer->reviewUpdatedBy->name }}</p>
+                        @endif
+                    @endif
+                </div>
+            </section>
+
             </div>
 
         </div>
@@ -1593,71 +1664,6 @@ default => 'bg-gray-100 text-gray-600',
 
         </div>
 
-    </div>
-
-    {{-- Manual customer review (administrative section) --}}
-    <div class="mb-3">
-                        {{-- Manual customer review --}}
-                    <div class="rounded-xl border border-border bg-white p-3 shadow-sm">
-                        <div class="flex flex-wrap items-start justify-between gap-2">
-                            <div>
-                                <h2 class="text-base font-bold text-accent">Manual Customer Review</h2>
-                                <p class="mt-0.5 text-xs text-muted">Management override, independent of automatic delivery history.</p>
-                            </div>
-                            @if ($order->customer->review_status === 'do_not_accept')
-                                <span class="rounded-full border border-red-200 bg-red-50 px-3 py-1 text-xs font-bold text-red-800">Do Not Accept Orders</span>
-                            @elseif ($order->customer->review_status === 'watchlist')
-                                <span class="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">Watchlist</span>
-                            @else
-                                <span class="rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-xs font-semibold text-gray-700">No Manual Flag</span>
-                            @endif
-                        </div>
-        
-                        @if (auth()->user()->can('customers.update'))
-                            <form wire:submit="saveCustomerReview" class="mt-2 space-y-2">
-                                <div class="grid gap-2 sm:grid-cols-[minmax(130px,0.8fr)_minmax(0,1.4fr)]">
-                                    <div>
-                                        <label for="customer-review-status" class="mb-1 block text-xs font-semibold text-muted">Review Status</label>
-                                        <select id="customer-review-status" wire:model="reviewStatus"
-                                            class="w-full rounded-lg border border-border bg-white px-3 py-2 text-sm text-accent focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary">
-                                            <option value="none">No manual flag</option>
-                                            <option value="watchlist">Watchlist</option>
-                                            <option value="do_not_accept">Do Not Accept Orders</option>
-                                        </select>
-                                        @error('reviewStatus') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
-                                    </div>
-                                    <div>
-                                        <label for="customer-review-note" class="mb-1 block text-xs font-semibold text-muted">Internal Review Note</label>
-                                        <textarea id="customer-review-note" wire:model="reviewNote" rows="2" maxlength="2000"
-                                            placeholder="Record why this customer was flagged or any instructions for the team..."
-                                            class="w-full rounded-lg border border-border bg-white px-3 py-2 text-sm text-accent placeholder:text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"></textarea>
-                                        @error('reviewNote') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
-                                    </div>
-                                </div>
-                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                    @if ($order->customer->reviewUpdatedBy)
-                                        <p class="text-xs text-muted">Last updated by {{ $order->customer->reviewUpdatedBy->name }}
-                                            @if ($order->customer->review_updated_at) · {{ $order->customer->review_updated_at->format('M j, Y g:i A') }} @endif
-                                        </p>
-                                    @else
-                                        <span></span>
-                                    @endif
-                                    <button type="submit" wire:loading.attr="disabled" wire:target="saveCustomerReview"
-                                        class="inline-flex items-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-dark disabled:opacity-60">
-                                        <span wire:loading.remove wire:target="saveCustomerReview">Save Review</span>
-                                        <span wire:loading wire:target="saveCustomerReview">Saving...</span>
-                                    </button>
-                                </div>
-                            </form>
-                        @else
-                            @if ($order->customer->review_note)
-                                <p class="mt-3 whitespace-pre-line rounded-lg bg-surface px-3 py-2 text-sm text-accent">{{ $order->customer->review_note }}</p>
-                            @endif
-                            @if ($order->customer->reviewUpdatedBy)
-                                <p class="mt-2 text-xs text-muted">Last updated by {{ $order->customer->reviewUpdatedBy->name }}</p>
-                            @endif
-                        @endif
-                    </div>
     </div>
 
     {{-- Inventory --}}
