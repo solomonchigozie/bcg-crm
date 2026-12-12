@@ -1,12 +1,12 @@
 <?php
 
-use App\\Models\\DeliveryAgent;
-use App\\Models\\InventoryStock;
-use App\\Models\\Product;
-use Illuminate\\Database\\Eloquent\\Builder;
-use Livewire\\Attributes\\Layout;
-use Livewire\\Component;
-use Livewire\\WithPagination;
+use App\Models\DeliveryAgent;
+use App\Models\InventoryStock;
+use App\Models\Product;
+use Illuminate\Database\Eloquent\Builder;
+use Livewire\Attributes\Layout;
+use Livewire\Component;
+use Livewire\WithPagination;
 
 new
 #[Layout('components.layouts.app')]
