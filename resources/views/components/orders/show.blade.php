@@ -971,8 +971,6 @@ default => 'bg-gray-100 text-gray-600',
                                         <p class="mt-2 text-xs text-muted">This is the first recorded order for this customer.</p>
                                     @endif
                                 </div>
-                    
-                                    </div>
                 </div>
             </div>
 
