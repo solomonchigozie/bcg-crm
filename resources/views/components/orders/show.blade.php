@@ -965,8 +965,8 @@ default => 'bg-gray-100 text-gray-600',
                                     wire:model="status"
                                     class="block h-11 w-full rounded-lg border border-border bg-surface px-3.5 text-sm text-accent shadow-sm outline-none transition focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/10">
                                     <option value="{{ $order->status }}">{{ $order->statusLabel() }} (Current)</option>
-                                    @foreach ($statuses as $status)
-                                        <option value="{{ $status->value }}">{{ $status->label() }}</option>
+                                    @foreach ($statuses as $availableStatus)
+                                        <option value="{{ $availableStatus->value }}">{{ $availableStatus->label() }}</option>
                                     @endforeach
                                 </select>
                             @else
