@@ -1,2472 +1,356 @@
-<x-layouts.app
-    title="Dashboard"
-    heading="Dashboard">
-
+<x-layouts.app title="Dashboard" heading="Dashboard">
     @php
 
-    $user = auth()->user();
+        $user = auth()->user();
+        $canViewDashboard = $user->can('dashboard.view');
+        $canViewAllOrders = $user->can('orders.view_all') || $user->hasRole(['Owner', 'Admin']);
+        $isOwner = $user->hasRole('Owner');
+        $isAdmin = $user->hasRole('Admin');
+        $canViewBusinessMetrics = $isOwner || $isAdmin;
 
-    /*
-    |--------------------------------------------------------------------------
-    | ACCESS LEVELS
-    |--------------------------------------------------------------------------
-    */
+        // Route::view dashboard: filters are regular GET parameters, not Livewire state.
+        $allowedPeriods = ['today', 'yesterday', 'last_7_days', 'last_30_days', 'this_month', 'last_month', 'this_year', 'custom'];
+        $period = request()->query('period', 'today');
+        if (! in_array($period, $allowedPeriods, true)) $period = 'today';
 
-    $canViewDashboard = $user->can('dashboard.view');
-    $canViewAllOrders = $user->can('orders.view_all');
-    $isOwner = $user->hasRole('Owner');
+        $dateError = null;
+        $startInput = request()->query('start_date');
+        $endInput = request()->query('end_date');
+        $now = now();
+        $periodStart = $now->copy()->startOfDay();
+        $periodEnd = $now->copy()->endOfDay();
 
-    /*
-    |--------------------------------------------------------------------------
-    | BASIC INFORMATION
-    |--------------------------------------------------------------------------
-    */
-
-    $companyName = config('app.name', 'BORDERSALES CRM');
-
-    $today = now()->startOfDay();
-    $tomorrow = now()->copy()->endOfDay();
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | USERS WITHOUT DASHBOARD PERMISSION
-    |--------------------------------------------------------------------------
-    |
-    | These users should not see CRM data at all.
-    |
-    */
-
-    if (! $canViewDashboard) {
-
-    $todayOrders = 0;
-    $todayDeliveredOrders = 0;
-    $todayRevenue = 0;
-    $averageOrderValue = 0;
-
-    } else {
-
-    /*
-    |--------------------------------------------------------------------------
-    | ORDER SCOPE
-    |--------------------------------------------------------------------------
-    |
-    | Owner / top-level users with orders.view_all:
-    | See company-wide order information.
-    |
-    | Sales Rep / Closer:
-    | See only orders assigned to them.
-    |
-    */
-
-    $orderScope = function ($query) use ($user, $canViewAllOrders) {
-
-    if (! $canViewAllOrders) {
-    $query->where(
-    'assigned_user_id',
-    $user->id
-    );
-    }
-
-    return $query;
-    };
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | CORE ORDER METRICS
-    |--------------------------------------------------------------------------
-    */
-
-    $todayOrders = \App\Models\Order::query()
-    ->whereBetween('created_at', [$today, $tomorrow])
-    ->tap($orderScope)
-    ->count();
-
-
-    $todayDeliveredOrders = \App\Models\Order::query()
-    ->whereNotNull('delivered_at')
-    ->whereBetween(
-    'delivered_at',
-    [$today, $tomorrow]
-    )
-    ->tap($orderScope)
-    ->count();
-
-   $todayDeliveredNotRemittedOrders = \App\Models\Order::query()
-    ->when(
-        ! $canViewAllOrders,
-        function ($query) {
-            $query->where('assigned_user_id', auth()->id());
+        switch ($period) {
+            case 'yesterday':
+                $periodStart = $now->copy()->subDay()->startOfDay();
+                $periodEnd = $now->copy()->subDay()->endOfDay();
+                break;
+            case 'last_7_days': $periodStart = $now->copy()->subDays(6)->startOfDay(); break;
+            case 'last_30_days': $periodStart = $now->copy()->subDays(29)->startOfDay(); break;
+            case 'this_month': $periodStart = $now->copy()->startOfMonth(); break;
+            case 'last_month':
+                $periodStart = $now->copy()->subMonthNoOverflow()->startOfMonth();
+                $periodEnd = $periodStart->copy()->endOfMonth();
+                break;
+            case 'this_year': $periodStart = $now->copy()->startOfYear(); break;
+            case 'custom':
+                try {
+                    if (! is_string($startInput) || ! is_string($endInput)) throw new \InvalidArgumentException();
+                    $customStart = \Illuminate\Support\Carbon::createFromFormat('!Y-m-d', $startInput);
+                    $customEnd = \Illuminate\Support\Carbon::createFromFormat('!Y-m-d', $endInput);
+                    if (! $customStart || ! $customEnd || $customEnd->lt($customStart)) throw new \InvalidArgumentException();
+                    $periodStart = $customStart->startOfDay();
+                    $periodEnd = $customEnd->endOfDay();
+                } catch (\Throwable $e) {
+                    $dateError = 'Choose a valid start date and end date.';
+                    $period = 'today';
+                    $periodStart = $now->copy()->startOfDay();
+                    $periodEnd = $now->copy()->endOfDay();
+                }
+                break;
         }
-    )
-    ->where(
-        'status',
-        \App\Enums\OrderStatus::DELIVERED_NOT_REMITTED->value
-    )
-    ->count();
 
-    /*
-    |--------------------------------------------------------------------------
-    | OWNER FINANCIAL METRICS
-    |--------------------------------------------------------------------------
-    |
-    | Financial information is intentionally calculated only for Owner.
-    |
-    */
-
-    $todayRevenue = 0;
-    $averageOrderValue = 0;
-    $topOffers = collect();
-    $salesSources = collect();
-    $totalSourceOrders = 0;
-    $totalSourceRevenue = 0;
-
-
-    if ($isOwner) {
-
-    /*
-    |--------------------------------------------------------------------------
-    | TODAY'S REVENUE
-    |--------------------------------------------------------------------------
-    */
-
-    $todayRevenue = \App\Models\Order::query()
-    ->whereNotNull('delivered_at')
-    ->whereBetween(
-    'delivered_at',
-    [$today, $tomorrow]
-    )
-    ->sum('total_amount');
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | AVERAGE ORDER VALUE
-    |--------------------------------------------------------------------------
-    */
-
-    $averageOrderValue = $todayDeliveredOrders > 0
-    ? $todayRevenue / $todayDeliveredOrders
-    : 0;
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | REVENUE BY OFFER
-    |--------------------------------------------------------------------------
-    */
-
-    $topOffers = \App\Models\Order::query()
-    ->selectRaw(
-    'offer_id,
-    offer_name,
-    COUNT(*) as orders,
-    SUM(total_amount) as revenue'
-    )
-    ->whereNotNull('delivered_at')
-    ->whereBetween(
-    'delivered_at',
-    [$today, $tomorrow]
-    )
-    ->groupBy(
-    'offer_id',
-    'offer_name'
-    )
-    ->orderByDesc('revenue')
-    ->limit(8)
-    ->get();
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | REVENUE BY SALES SOURCE
-    |--------------------------------------------------------------------------
-    */
-
-    $salesSources = \App\Models\Order::query()
-    ->selectRaw(
-    "COALESCE(source, 'Unknown') as source,
-    COUNT(*) as orders,
-    SUM(total_amount) as revenue"
-    )
-    ->whereNotNull('delivered_at')
-    ->whereBetween(
-    'delivered_at',
-    [$today, $tomorrow]
-    )
-    ->groupBy('source')
-    ->orderByDesc('revenue')
-    ->limit(8)
-    ->get();
-
-
-    $totalSourceOrders = max(
-    1,
-    $salesSources->sum('orders')
-    );
-
-    $totalSourceRevenue = $salesSources->sum('revenue');
-
-    }
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | OPERATIONAL METRICS
-    |--------------------------------------------------------------------------
-    */
-
-    $todayFailed = \App\Models\Order::query()
-    ->whereNotNull('failed_delivery_at')
-    ->whereBetween(
-    'failed_delivery_at',
-    [$today, $tomorrow]
-    )
-    ->tap($orderScope)
-    ->count();
-
-
-    $todayReturned = \App\Models\Order::query()
-    ->whereNotNull('returned_at')
-    ->whereBetween(
-    'returned_at',
-    [$today, $tomorrow]
-    )
-    ->tap($orderScope)
-    ->count();
-
-
-    $todayCancelled = \App\Models\Order::query()
-    ->where('status', \App\Enums\OrderStatus::CANCELLED->value)
-    ->whereBetween(
-    'created_at',
-    [$today, $tomorrow]
-    )
-    ->tap($orderScope)
-    ->count();
-
-
-    $todayConfirmed = \App\Models\Order::query()
-    ->whereNotNull('confirmed_at')
-    ->whereBetween(
-    'confirmed_at',
-    [$today, $tomorrow]
-    )
-    ->tap($orderScope)
-    ->count();
-
-
-    $confirmationRate = $todayOrders > 0
-    ? ($todayConfirmed / $todayOrders) * 100
-    : 0;
-
-
-    $deliveryAttempts =
-    $todayDeliveredOrders +
-    $todayFailed;
-
-
-    $deliverySuccessRate = $deliveryAttempts > 0
-    ? ($todayDeliveredOrders / $deliveryAttempts) * 100
-    : 0;
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | CURRENT QUEUES
-    |--------------------------------------------------------------------------
-    */
-
-    $awaitingConfirmation = \App\Models\Order::query()
-    ->where(
-    'status',
-    \App\Enums\OrderStatus::PENDING_CONFIRMATION->value
-    )
-    ->tap($orderScope)
-    ->count();
-
-
-    $confirmedQueue = \App\Models\Order::query()
-    ->where(
-    'status',
-    \App\Enums\OrderStatus::CONFIRMED->value
-    )
-    ->tap($orderScope)
-    ->count();
-
-
-    $processingQueue = \App\Models\Order::query()
-    ->where(
-    'status',
-    \App\Enums\OrderStatus::PROCESSING->value
-    )
-    ->tap($orderScope)
-    ->count();
-
-
-    $assignedQueue = \App\Models\Order::query()
-    ->where(
-    'status',
-    \App\Enums\OrderStatus::ASSIGNED->value
-    )
-    ->tap($orderScope)
-    ->count();
-
-
-    $outForDelivery = \App\Models\Order::query()
-    ->where(
-    'status',
-    \App\Enums\OrderStatus::OUT_FOR_DELIVERY->value
-    )
-    ->tap($orderScope)
-    ->count();
-
-
-    $failedDeliveryQueue = \App\Models\Order::query()
-    ->where(
-    'status',
-    \App\Enums\OrderStatus::FAILED_DELIVERY->value
-    )
-    ->tap($orderScope)
-    ->count();
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | ORDER PIPELINE
-    |--------------------------------------------------------------------------
-    */
-
-    $pipelineStatuses = [
-
-    'new' => [
-    'label' => 'New',
-    'class' => 'bg-gray-100 text-gray-700',
-    ],
-
-    'pending_confirmation' => [
-    'label' => 'Pending',
-    'class' => 'bg-yellow-50 text-yellow-700',
-    ],
-
-    'confirmed' => [
-    'label' => 'Confirmed',
-    'class' => 'bg-blue-50 text-blue-700',
-    ],
-
-    'processing' => [
-    'label' => 'Processing',
-    'class' => 'bg-purple-50 text-purple-700',
-    ],
-
-    'assigned' => [
-    'label' => 'Assigned',
-    'class' => 'bg-indigo-50 text-indigo-700',
-    ],
-
-    'out_for_delivery' => [
-    'label' => 'Out for Delivery',
-    'class' => 'bg-orange-50 text-orange-700',
-    ],
-
-    'delivered' => [
-    'label' => 'Delivered',
-    'class' => 'bg-green-50 text-green-700',
-    ],
-
-    'failed_delivery' => [
-    'label' => 'Failed',
-    'class' => 'bg-red-50 text-red-700',
-    ],
-
-    'returned' => [
-    'label' => 'Returned',
-    'class' => 'bg-orange-50 text-orange-700',
-    ],
-
-    'cancelled' => [
-    'label' => 'Cancelled',
-    'class' => 'bg-gray-100 text-gray-600',
-    ],
-
-    ];
-
-
-    $pipelineCounts = \App\Models\Order::query()
-    ->selectRaw('status, COUNT(*) as total')
-    ->tap($orderScope)
-    ->groupBy('status')
-    ->pluck('total', 'status');
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | RECENT ORDERS
-    |--------------------------------------------------------------------------
-    */
-
-    $recentOrders = \App\Models\Order::query()
-    ->with([
-    'customer',
-    'offer',
-    'assignedTo',
-    ])
-    ->tap($orderScope)
-    ->latest()
-    ->limit(8)
-    ->get();
-
-    /*
-    |--------------------------------------------------------------------------
-    | Delivered Orders Summary
-    |--------------------------------------------------------------------------
-    |
-    | This is intentionally order-based and does not expose revenue.
-    |
-    */
-    $deliveredOrdersToday = $orderScope(
-    \App\Models\Order::query()
-    )
-    ->whereNotNull('delivered_at')
-    ->whereBetween(
-    'delivered_at',
-    [$today, $tomorrow]
-    )
-    ->with([
-    'customer',
-    'offer',
-    ])
-    ->latest('delivered_at')
-    ->limit(5)
-    ->get();
-
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | LOW STOCK
-    |--------------------------------------------------------------------------
-    */
-
-    $inventoryByProduct = \App\Models\InventoryStock::query()
-    ->selectRaw('
-    product_id,
-    SUM(quantity) as total_quantity,
-    SUM(reserved_quantity) as total_reserved
-    ')
-    ->groupBy('product_id');
-
-
-    $lowStockProducts = \App\Models\Product::query()
-    ->where('products.is_active', true)
-    ->leftJoinSub(
-    $inventoryByProduct,
-    'inventory_totals',
-    function ($join) {
-
-    $join->on(
-    'products.id',
-    '=',
-    'inventory_totals.product_id'
-    );
-
-    }
-    )
-    ->select([
-    'products.*',
-    ])
-    ->selectRaw('
-    COALESCE(inventory_totals.total_quantity, 0)
-    -
-    COALESCE(inventory_totals.total_reserved, 0)
-    AS available_stock
-    ')
-    ->whereRaw('
-    COALESCE(inventory_totals.total_quantity, 0)
-    -
-    COALESCE(inventory_totals.total_reserved, 0)
-    <= products.low_stock_threshold ')
-            ->orderBy('available_stock')
-        ->limit(8)
-        ->get();
-
-
-        $lowStockCount = \App\Models\Product::query()
-        ->where('products.is_active', true)
-        ->leftJoinSub(
-        $inventoryByProduct,
-        'inventory_totals',
-        function ($join) {
-
-        $join->on(
-        'products.id',
-        '=',
-        'inventory_totals.product_id'
-        );
-
+        $periodDays = max(1, (int) $periodStart->diffInDays($periodEnd) + 1);
+        if ($period === 'last_month') {
+            $previousStart = $periodStart->copy()->subMonthNoOverflow()->startOfMonth();
+            $previousEnd = $previousStart->copy()->endOfMonth();
+        } elseif ($period === 'this_year') {
+            $previousStart = $periodStart->copy()->subYear();
+            $previousEnd = $periodEnd->copy()->subYear();
+        } else {
+            $previousEnd = $periodStart->copy()->subSecond();
+            $previousStart = $previousEnd->copy()->subDays($periodDays)->startOfDay();
         }
-        )
-        ->whereRaw('
-        COALESCE(inventory_totals.total_quantity, 0)
-        -
-        COALESCE(inventory_totals.total_reserved, 0)
-        <= products.low_stock_threshold ')
-            ->count();
 
+        $baseOrders = fn () => \App\Models\Order::query()->when(! $canViewAllOrders, fn ($q) => $q->where('assigned_user_id', $user->id));
+        $inPeriod = fn ($q, $column = 'created_at') => $q->whereBetween($column, [$periodStart, $periodEnd]);
+        $inPrevious = fn ($q, $column = 'created_at') => $q->whereBetween($column, [$previousStart, $previousEnd]);
+        $money = fn ($value) => '₦' . number_format((float) $value, 2);
+        $change = function ($current, $previous) {
+            if ((float) $previous == 0.0) return null;
+            return (($current - $previous) / abs($previous)) * 100;
+        };
 
-        /*
-        |--------------------------------------------------------------------------
-        | INVENTORY OVERVIEW
-        |--------------------------------------------------------------------------
-        */
+        $totalOrders = $previousOrders = 0;
+        $assignedOrders = $confirmedOrders = $pendingOrders = 0;
+        $confirmationRate = 0;
+        $deliveredCount = $failedCount = $returnedCount = 0;
+        $deliverySuccessRate = $previousDeliverySuccessRate = 0;
+        $netRevenue = $previousRevenue = $aov = $previousAov = 0;
+        $cogs = $previousCogs = $grossProfit = $grossMargin = 0;
+        $netProfit = $previousNetProfit = 0;
+        $inventoryValue = 0;
+        $repeatPurchaseRate = 0;
+        $repeatCustomers = $periodCustomers = 0;
+        $expenseTotal = $previousExpenseTotal = 0;
+        $topProducts = collect();
+        $recentOrders = collect();
+        $statusBreakdown = collect();
+        $lowStockProducts = collect();
 
-        $inventoryProducts = \App\Models\Product::query()
-            ->where('is_active', true)
-            ->count();
+        if ($canViewDashboard) {
+            $totalOrders = $inPeriod($baseOrders())->count();
+            $previousOrders = $inPrevious($baseOrders())->count();
 
+            $assignedOrders = $baseOrders()->whereBetween('sales_assigned_at', [$periodStart, $periodEnd])->count();
+            $pendingStatuses = ['new', 'pending_confirmation', 'not_picking_calls', 'switched_off', 'rescheduled'];
+            $pendingOrders = $baseOrders()->whereIn('status', $pendingStatuses)->count();
 
-            $inventoryUnits = \App\Models\InventoryStock::query()
-            ->sum('quantity');
+            // Count distinct orders that entered confirmed status during the selected period.
+            $confirmedOrders = \App\Models\OrderStatusHistory::query()
+                ->where('status', 'confirmed')
+                ->whereBetween('created_at', [$periodStart, $periodEnd])
+                ->whereHas('order', fn ($q) => $q->when(! $canViewAllOrders, fn ($q2) => $q2->where('assigned_user_id', $user->id)))
+                ->distinct('order_id')->count('order_id');
+            $confirmationRate = $assignedOrders > 0 ? ($confirmedOrders / $assignedOrders) * 100 : 0;
 
+            // All delivery outcome counts use the same cohort as the status breakdown:
+            // orders CREATED in the selected period, grouped by their CURRENT status.
+            // This keeps Delivery Outcomes, Delivery Success Rate and Order Status Breakdown consistent.
+            $recentOrders = $baseOrders()->with('customer')->latest()->limit(7)->get();
+            $statusBreakdown = $baseOrders()
+                ->select('status', \Illuminate\Support\Facades\DB::raw('COUNT(*) as aggregate'))
+                ->whereBetween('created_at', [$periodStart, $periodEnd])
+                ->groupBy('status')
+                ->orderByDesc('aggregate')
+                ->get();
 
-            $reservedUnits = \App\Models\InventoryStock::query()
-            ->sum('reserved_quantity');
+            $statusCounts = $statusBreakdown->pluck('aggregate', 'status');
+            $deliveredCount = (int) $statusCounts->get('delivered', 0);
+            $failedCount = (int) $statusCounts->get('failed_delivery', 0);
+            $returnedCount = (int) $statusCounts->get('returned', 0);
 
+            $deliverySuccessRate = $totalOrders > 0
+                ? ($deliveredCount / $totalOrders) * 100
+                : 0;
 
-            $availableUnits = max(
-            0,
-            $inventoryUnits - $reservedUnits
-            );
+            // Previous-period comparison uses the same current-status/cohort definition.
+            $previousDeliveredCount = $inPrevious(
+                $baseOrders()->where('status', 'delivered'),
+                'created_at'
+            )->count();
 
+            $previousDeliverySuccessRate = $previousOrders > 0
+                ? ($previousDeliveredCount / $previousOrders) * 100
+                : 0;
 
-            /*
-            |--------------------------------------------------------------------------
-            | TODAY'S ORDER ACTIVITY
-            |--------------------------------------------------------------------------
-            */
+            if ($canViewBusinessMetrics) {
+                $topProducts = \App\Models\OrderItem::query()->select('product_name', \Illuminate\Support\Facades\DB::raw('SUM(quantity) as units_sold'), \Illuminate\Support\Facades\DB::raw('SUM(total_price) as sales_value'))
+                    ->whereHas('order', fn ($q) => $q->where('status', 'delivered')->whereBetween('created_at', [$periodStart, $periodEnd])->when(! $canViewAllOrders, fn ($q2) => $q2->where('assigned_user_id', $user->id)))
+                    ->groupBy('product_name')->orderByDesc('units_sold')->limit(5)->get();
 
-            $hourlyOrders = collect(range(0, 23))
-            ->map(function ($hour) use ($today, $orderScope) {
+                // Inventory valuation uses physical stock (including reserved units) × current product cost.
+                $inventoryValue = (float) \Illuminate\Support\Facades\DB::table('inventory_stocks')
+                    ->join('products', 'products.id', '=', 'inventory_stocks.product_id')
+                    ->selectRaw('COALESCE(SUM(inventory_stocks.quantity * products.cost_price), 0) as stock_value')
+                    ->value('stock_value');
 
-            $start = $today->copy()->addHours($hour);
-            $end = $start->copy()->addHour();
+                $lowStockProducts = \Illuminate\Support\Facades\DB::table('products')
+                    ->leftJoinSub(\Illuminate\Support\Facades\DB::table('inventory_stocks')->select('product_id', \Illuminate\Support\Facades\DB::raw('SUM(GREATEST(quantity - reserved_quantity, 0)) as available_stock'))->groupBy('product_id'), 'stock_totals', fn ($join) => $join->on('products.id', '=', 'stock_totals.product_id'))
+                    ->where('products.is_active', true)
+                    ->whereRaw('COALESCE(stock_totals.available_stock, 0) <= products.low_stock_threshold')
+                    ->select('products.id', 'products.name', 'products.low_stock_threshold', \Illuminate\Support\Facades\DB::raw('COALESCE(stock_totals.available_stock, 0) as available_stock'))
+                    ->orderBy('available_stock')->limit(6)->get();
 
-            $orders = \App\Models\Order::query()
-            ->whereBetween(
-            'created_at',
-            [$start, $end]
-            )
-            ->tap($orderScope)
-            ->count();
+                $deliveredOrders = $baseOrders()->where('status', 'delivered')->whereBetween('created_at', [$periodStart, $periodEnd])->get(['id', 'total_amount', 'customer_id']);
+                $netRevenue = (float) $deliveredOrders->sum('total_amount');
+                $aov = $deliveredOrders->count() > 0 ? $netRevenue / $deliveredOrders->count() : 0;
 
-            return [
-            'hour' => $start->format('g A'),
-            'orders' => $orders,
-            ];
+                $previousDeliveredOrders = $baseOrders()->where('status', 'delivered')->whereBetween('created_at', [$previousStart, $previousEnd])->get(['id', 'total_amount']);
+                $previousRevenue = (float) $previousDeliveredOrders->sum('total_amount');
+                $previousAov = $previousDeliveredOrders->count() > 0 ? $previousRevenue / $previousDeliveredOrders->count() : 0;
 
-            });
+                $deliveredIds = $deliveredOrders->pluck('id');
+                $cogs = (float) \App\Models\OrderItem::query()->whereIn('order_id', $deliveredIds)->join('products', 'products.id', '=', 'order_items.product_id')->sum(\Illuminate\Support\Facades\DB::raw('order_items.quantity * products.cost_price'));
+                $previousIds = $previousDeliveredOrders->pluck('id');
+                $previousCogs = (float) \App\Models\OrderItem::query()->whereIn('order_id', $previousIds)->join('products', 'products.id', '=', 'order_items.product_id')->sum(\Illuminate\Support\Facades\DB::raw('order_items.quantity * products.cost_price'));
+                $grossProfit = $netRevenue - $cogs;
+                $grossMargin = $netRevenue > 0 ? ($grossProfit / $netRevenue) * 100 : 0;
 
+                $expenseTotal = (float) \App\Models\FinanceTransaction::query()->where('type', 'expense')->whereBetween('transaction_date', [$periodStart->toDateString(), $periodEnd->toDateString()])->sum('amount');
+                $previousExpenseTotal = (float) \App\Models\FinanceTransaction::query()->where('type', 'expense')->whereBetween('transaction_date', [$previousStart->toDateString(), $previousEnd->toDateString()])->sum('amount');
+                $netProfit = $netRevenue - $expenseTotal;
+                $previousNetProfit = $previousRevenue - $previousExpenseTotal;
 
-            $maxHourlyOrders = max(
-            1,
-            $hourlyOrders->max('orders')
-            );
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | TOP PRODUCTS
-            |--------------------------------------------------------------------------
-            */
-
-            $topProducts = \App\Models\OrderItem::query()
-            ->selectRaw(
-            'product_id, SUM(quantity) as quantity'
-            )
-            ->whereHas(
-            'order',
-            function ($query) use (
-            $today,
-            $tomorrow,
-            $orderScope
-            ) {
-
-            $query
-            ->whereNotNull('delivered_at')
-            ->whereBetween(
-            'delivered_at',
-            [$today, $tomorrow]
-            )
-            ->tap($orderScope);
-
+                // Repeat purchase rate: delivered customers in this period with 2+ delivered orders in this period.
+                $customerOrderCounts = $baseOrders()->where('status', 'delivered')->whereBetween('created_at', [$periodStart, $periodEnd])
+                    ->whereNotNull('customer_id')->select('customer_id', \Illuminate\Support\Facades\DB::raw('COUNT(*) as orders_count'))->groupBy('customer_id')->get();
+                $periodCustomers = $customerOrderCounts->count();
+                $repeatCustomers = $customerOrderCounts->where('orders_count', '>=', 2)->count();
+                $repeatPurchaseRate = $periodCustomers > 0 ? ($repeatCustomers / $periodCustomers) * 100 : 0;
             }
-            )
-            ->with('product:id,name,sku')
-            ->groupBy('product_id')
-            ->orderByDesc('quantity')
-            ->limit(5)
-            ->get();
+        }
 
-            }
+        $isSalesRepView = ! $canViewBusinessMetrics;
+        $periodLabel = match ($period) {
+            'yesterday' => 'Yesterday', 'last_7_days' => 'Last 7 Days', 'last_30_days' => 'Last 30 Days',
+            'this_month' => 'This Month', 'last_month' => 'Last Month',
+            'this_year' => 'This Year', 'custom' => 'Custom Range', default => 'Today',
+        };
+    @endphp
 
-            @endphp
-
-
-            {{-- ====================================================================== --}}
-            {{-- NO DASHBOARD ACCESS --}}
-            {{-- ====================================================================== --}}
-
-            @if (! $canViewDashboard)
-
-            <div class="space-y-8">
-
-                <div class="rounded-2xl border border-border bg-white p-6 shadow-sm">
-
-                    <p class="text-sm font-medium text-secondary">
-                        Welcome back, {{ $user->name }}.
-                    </p>
-
-                    <h2 class="mt-1 text-2xl font-extrabold tracking-tight text-accent">
-                        {{ $companyName }}
-                    </h2>
-
-                    <p class="mt-2 max-w-2xl text-sm text-muted">
-                        Welcome to your CRM workspace.
-                    </p>
-
-                </div>
-
-
-                <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-
-                    <div class="rounded-2xl border border-border bg-white p-5 shadow-sm">
-
-                        <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                            Today
-                        </p>
-
-                        <p class="mt-2 text-lg font-extrabold text-accent">
-                            {{ now()->format('l, F j, Y') }}
-                        </p>
-
-                    </div>
-
-
-                    <div class="rounded-2xl border border-border bg-white p-5 shadow-sm">
-
-                        <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                            Current Time
-                        </p>
-
-                        <p class="mt-2 text-lg font-extrabold text-accent">
-                            {{ now()->format('g:i A') }}
-                        </p>
-
-                    </div>
-
-
-                    <div class="rounded-2xl border border-border bg-white p-5 shadow-sm">
-
-                        <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                            Account
-                        </p>
-
-                        <p class="mt-2 text-lg font-extrabold text-accent">
-                            {{ $user->name }}
-                        </p>
-
-                    </div>
-
-                </div>
-
+    <div class="space-y-6">
+        <div class="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+            <div>
+                <p class="text-sm font-medium text-muted">Welcome back, {{ $user->name }}.</p>
+                <h1 class="mt-1 text-2xl font-extrabold tracking-tight text-accent">{{ $canViewBusinessMetrics ? 'Business Performance' : 'Sales Performance' }}</h1>
+                <p class="mt-1 text-sm text-muted">{{ $periodStart->format('M j, Y') }} – {{ $periodEnd->format('M j, Y') }} · {{ $periodLabel }}</p>
             </div>
 
-
-            {{-- ====================================================================== --}}
-            {{-- FULL DASHBOARD --}}
-            {{-- ====================================================================== --}}
-
-            @else
-
-            <div class="space-y-8">
-
-
-                {{-- ================================================================== --}}
-                {{-- HEADER --}}
-                {{-- ================================================================== --}}
-
-                <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-
+            <form method="GET" action="{{ route('dashboard') }}" class="flex flex-wrap items-end gap-2 rounded-xl border border-border bg-white p-3 shadow-sm">
+                <div>
+                    <label for="period" class="mb-1 block text-xs font-semibold text-secondary">Reporting period</label>
+                    <select id="period" name="period" onchange="const range = document.getElementById('custom-range-fields'); if (this.value === 'custom') { range.classList.remove('hidden'); } else { this.form.submit(); }" class="rounded-lg border border-border bg-white px-3 py-2 text-sm font-medium text-accent">
+                        <option value="today" @selected($period === 'today')>Today</option>
+                        <option value="yesterday" @selected($period === 'yesterday')>Yesterday</option>
+                        <option value="last_7_days" @selected($period === 'last_7_days')>Last 7 Days</option>
+                        <option value="last_30_days" @selected($period === 'last_30_days')>Last 30 Days</option>
+                        <option value="this_month" @selected($period === 'this_month')>This Month</option>
+                        <option value="last_month" @selected($period === 'last_month')>Last Month</option>
+                        <option value="this_year" @selected($period === 'this_year')>This Year</option>
+                        <option value="custom" @selected($period === 'custom')>Custom Range</option>
+                    </select>
+                </div>
+                <div id="custom-range-fields" class="{{ $period === 'custom' ? '' : 'hidden' }} flex flex-wrap items-end gap-2">
                     <div>
-
-                        <p class="text-sm font-medium text-secondary">
-                            Welcome back, {{ $user->name }}.
-                        </p>
-
-                        <h2 class="mt-1 text-2xl font-extrabold tracking-tight text-accent sm:text-3xl">
-                            Here's what's happening today.
-                        </h2>
-
-                        <p class="mt-2 text-sm text-muted">
-                            Your sales, delivery and inventory overview.
-                        </p>
-
+                        <label for="start_date" class="mb-1 block text-xs font-semibold text-secondary">From</label>
+                        <input id="start_date" type="date" name="start_date" value="{{ $startInput }}" required class="rounded-lg border border-border bg-white px-3 py-2 text-sm text-accent">
                     </div>
-
-
-                    <div class="rounded-xl border border-border bg-white px-4 py-3 shadow-sm">
-
-                        <p class="text-xs font-medium uppercase tracking-wide text-muted">
-                            Today
-                        </p>
-
-                        <p class="mt-1 text-sm font-bold text-accent">
-                            {{ now()->format('l, F j, Y') }}
-                        </p>
-
+                    <div>
+                        <label for="end_date" class="mb-1 block text-xs font-semibold text-secondary">To</label>
+                        <input id="end_date" type="date" name="end_date" value="{{ $endInput }}" min="{{ $startInput }}" required class="rounded-lg border border-border bg-white px-3 py-2 text-sm text-accent">
                     </div>
-
+                    <button type="submit" class="rounded-lg bg-primary px-4 py-2 text-sm font-bold text-white">Apply</button>
                 </div>
-
-                {{-- ================================================================== --}}
-                {{-- PRIMARY OPERATIONAL KPI CARDS --}}
-                {{-- ================================================================== --}}
-
-                <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-
-
-                    {{-- Today's Orders --}}
-                    <div class="rounded-2xl border border-border bg-white p-5 shadow-sm">
-
-                        <div class="flex items-start justify-between">
-
-                            <div>
-
-                                <p class="text-sm font-medium text-muted">
-                                    Today's Orders
-                                </p>
-
-                                <p class="mt-2 text-3xl font-extrabold text-accent">
-                                    {{ number_format($todayOrders) }}
-                                </p>
-
-                            </div>
-
-
-                            <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-primary-light text-primary">
-
-                                <svg
-                                    class="h-5 w-5"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    viewBox="0 0 24 24">
-
-                                    <path
-                                        fill="none"
-                                        stroke="currentColor"
-                                        stroke-width="1.8"
-                                        d="M7 4h10l2 4H5l2-4Zm-2 4v11h14V8M9 12h6" />
-
-                                </svg>
-
-                            </div>
-
-                        </div>
-
-
-                        <p class="mt-4 text-xs font-medium text-muted">
-                            Orders received today
-                        </p>
-
-                    </div>
-
-
-                    {{-- Awaiting Confirmation --}}
-                    <div class="rounded-2xl border border-border bg-white p-5 shadow-sm">
-
-                        <div class="flex items-start justify-between">
-
-                            <div>
-
-                                <p class="text-sm font-medium text-muted">
-                                    Awaiting Confirmation
-                                </p>
-
-                                <p class="mt-2 text-3xl font-extrabold text-accent">
-                                    {{ number_format($awaitingConfirmation) }}
-                                </p>
-
-                            </div>
-
-
-                            <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-orange-50 text-primary">
-
-                                <svg
-                                    class="h-5 w-5"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    viewBox="0 0 24 24">
-
-                                    <path
-                                        fill="none"
-                                        stroke="currentColor"
-                                        stroke-width="1.8"
-                                        d="M12 8v4l2.5 2.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-
-                                </svg>
-
-                            </div>
-
-                        </div>
-
-
-                        <p class="mt-4 text-xs font-medium text-muted">
-                            Orders requiring attention
-                        </p>
-
-                    </div>
-
-
-                    {{-- Delivered --}}
-                    <div class="rounded-2xl border border-border bg-white p-5 shadow-sm">
-
-                        <div class="flex items-start justify-between">
-
-                            <div>
-
-                                <p class="text-sm font-medium text-muted">
-                                    Delivered Today
-                                </p>
-
-                                <p class="mt-2 text-3xl font-extrabold text-accent">
-                                    {{ number_format($todayDeliveredOrders) }}
-                                </p>
-
-                            </div>
-
-
-                            <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-green-50 text-green-600">
-
-                                <svg
-                                    class="h-5 w-5"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    viewBox="0 0 24 24">
-
-                                    <path
-                                        fill="none"
-                                        stroke="currentColor"
-                                        stroke-width="1.8"
-                                        d="m5 12 4 4L19 6" />
-
-                                </svg>
-
-                            </div>
-
-                        </div>
-
-
-                        <p class="mt-4 text-xs font-medium text-muted">
-                            Successfully delivered today
-                        </p>
-
-                    </div>
-
-
-                    {{-- Out for Delivery --}}
-                    <div class="rounded-2xl border border-border bg-white p-5 shadow-sm">
-
-                        <div class="flex items-start justify-between">
-
-                            <div>
-
-                                <p class="text-sm font-medium text-muted">
-                                    Out for Delivery
-                                </p>
-
-                                <p class="mt-2 text-3xl font-extrabold text-accent">
-                                    {{ number_format($outForDelivery) }}
-                                </p>
-
-                            </div>
-
-
-                            <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-info">
-
-                                <svg
-                                    class="h-5 w-5"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    viewBox="0 0 24 24">
-
-                                    <path
-                                        fill="none"
-                                        stroke="currentColor"
-                                        stroke-width="1.8"
-                                        d="M3 7h13v10H3V7Zm13 4h3l2 2v4h-5v-6Z" />
-
-                                </svg>
-
-                            </div>
-
-                        </div>
-
-
-                        <p class="mt-4 text-xs font-medium text-muted">
-                            Orders currently on the road
-                        </p>
-
-                    </div>
-
-                    <div class="rounded-2xl border border-amber-200 bg-amber-50 p-5">
-                        <p class="text-sm font-semibold text-amber-800">
-                            Delivered-Not Remitted
-                        </p>
-
-                        <p class="mt-2 text-3xl font-black text-amber-900">
-                            {{ number_format($todayDeliveredNotRemittedOrders) }}
-                        </p>
-
-                        <p class="mt-1 text-xs text-amber-700">
-                            Awaiting remittance
-                        </p>
-                    </div>
-
-                </div>
-
-                {{-- ================================================================== --}}
-                {{-- OWNER FINANCIAL SNAPSHOT --}}
-                {{-- ================================================================== --}}
-
-                @if ($isOwner)
-
-                <div>
-
-                    <div class="mb-4">
-
-                        <h3 class="text-lg font-bold text-accent">
-                            Financial Snapshot
-                        </h3>
-
-                        <p class="mt-1 text-sm text-muted">
-                            Today's delivered sales performance.
-                        </p>
-
-                    </div>
-
-
-                    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-
-
-                        {{-- Today's Revenue --}}
-                        <div class="rounded-2xl border border-border bg-white p-5 shadow-sm">
-
-                            <div class="flex items-start justify-between">
-
-                                <div>
-
-                                    <p class="text-sm font-medium text-muted">
-                                        Today's Revenue
-                                    </p>
-
-                                    <p class="mt-2 text-3xl font-extrabold text-accent">
-                                        ₦{{ number_format($todayRevenue, 0) }}
-                                    </p>
-
-                                </div>
-
-
-                                <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-secondary-light text-secondary">
-
-                                    <span class="text-lg font-black">
-                                        ₦
-                                    </span>
-
-                                </div>
-
-                            </div>
-
-
-                            <p class="mt-4 text-xs font-medium text-muted">
-                                Revenue from delivered orders today
-                            </p>
-
-                        </div>
-
-
-                        {{-- AOV --}}
-                        <div class="rounded-2xl border border-border bg-white p-5 shadow-sm">
-
-                            <div class="flex items-start justify-between">
-
-                                <div>
-
-                                    <p class="text-sm font-medium text-muted">
-                                        Average Order Value
-                                    </p>
-
-                                    <p class="mt-2 text-3xl font-extrabold text-accent">
-                                        ₦{{ number_format($averageOrderValue, 0) }}
-                                    </p>
-
-                                </div>
-
-
-                                <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-primary-light text-primary">
-
-                                    <svg
-                                        class="h-5 w-5"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        viewBox="0 0 24 24">
-
-                                        <path
-                                            fill="none"
-                                            stroke="currentColor"
-                                            stroke-width="1.8"
-                                            d="M12 3v18m5-14H9.5a3.5 3.5 0 0 0 0 7H14a3.5 3.5 0 0 1 0 7H7" />
-
-                                    </svg>
-
-                                </div>
-
-                            </div>
-
-
-                            <p class="mt-4 text-xs font-medium text-muted">
-                                Average revenue per delivered order
-                            </p>
-
-                        </div>
-
-
-                        {{-- Delivered Orders --}}
-                        <div class="rounded-2xl border border-border bg-white p-5 shadow-sm">
-
-                            <div class="flex items-start justify-between">
-
-                                <div>
-
-                                    <p class="text-sm font-medium text-muted">
-                                        Delivered Today
-                                    </p>
-
-                                    <p class="mt-2 text-3xl font-extrabold text-accent">
-                                        {{ number_format($todayDeliveredOrders) }}
-                                    </p>
-
-                                </div>
-
-
-                                <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-green-50 text-green-600">
-
-                                    <svg
-                                        class="h-5 w-5"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        viewBox="0 0 24 24">
-
-                                        <path
-                                            fill="none"
-                                            stroke="currentColor"
-                                            stroke-width="1.8"
-                                            d="m5 12 4 4L19 6" />
-
-                                    </svg>
-
-                                </div>
-
-                            </div>
-
-
-                            <p class="mt-4 text-xs font-medium text-muted">
-                                Orders contributing to today's revenue
-                            </p>
-
-                        </div>
-
-
-                        {{-- Revenue Source Count --}}
-                        <div class="rounded-2xl border border-border bg-white p-5 shadow-sm">
-
-                            <div class="flex items-start justify-between">
-
-                                <div>
-
-                                    <p class="text-sm font-medium text-muted">
-                                        Sales Sources
-                                    </p>
-
-                                    <p class="mt-2 text-3xl font-extrabold text-accent">
-                                        {{ $salesSources->count() }}
-                                    </p>
-
-                                </div>
-
-
-                                <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-info">
-
-                                    <svg
-                                        class="h-5 w-5"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        viewBox="0 0 24 24">
-
-                                        <path
-                                            fill="none"
-                                            stroke="currentColor"
-                                            stroke-width="1.8"
-                                            d="M4 19V5m0 14h16M8 15l3-4 3 2 5-6" />
-
-                                    </svg>
-
-                                </div>
-
-                            </div>
-
-
-                            <p class="mt-4 text-xs font-medium text-muted">
-                                Sources generating delivered revenue today
-                            </p>
-
-                        </div>
-
-                    </div>
-
-                </div>
-
-                {{-- ================================================================== --}}
-                {{-- OWNER OFFER REVENUE --}}
-                {{-- ================================================================== --}}
-
-                <div class="overflow-hidden rounded-2xl border border-border bg-white shadow-sm">
-
-                    <div class="border-b border-border px-5 py-4">
-
-                        <h3 class="font-bold text-accent">
-                            Offer Revenue
-                        </h3>
-
-                        <p class="mt-1 text-xs text-muted">
-                            Revenue generated by each offer from delivered orders today.
-                        </p>
-
-                    </div>
-
-
-                    @if ($topOffers->isEmpty())
-
-                    <div class="px-5 py-12 text-center">
-
-                        <p class="text-sm font-medium text-accent">
-                            No offer revenue yet today.
-                        </p>
-
-                        <p class="mt-1 text-sm text-muted">
-                            Delivered orders will appear here.
-                        </p>
-
-                    </div>
-
-                    @else
-
-                    <div class="overflow-x-auto">
-
-                        <table class="min-w-full divide-y divide-border">
-
-                            <thead class="bg-surface">
-
-                                <tr>
-
-                                    <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-muted">
-                                        Offer
-                                    </th>
-
-                                    <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-muted">
-                                        Delivered Orders
-                                    </th>
-
-                                    <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-muted">
-                                        Revenue
-                                    </th>
-
-                                </tr>
-
-                            </thead>
-
-
-                            <tbody class="divide-y divide-border">
-
-                                @foreach ($topOffers as $offer)
-
-                                <tr class="hover:bg-surface">
-
-                                    <td class="px-5 py-4">
-
-                                        <p class="text-sm font-bold text-accent">
-                                            {{ $offer->offer_name }}
-                                        </p>
-
-                                    </td>
-
-
-                                    <td class="px-5 py-4 text-right">
-
-                                        <span class="text-sm font-semibold text-accent">
-                                            {{ number_format($offer->orders) }}
-                                        </span>
-
-                                    </td>
-
-
-                                    <td class="px-5 py-4 text-right">
-
-                                        <span class="text-sm font-extrabold text-accent">
-                                            ₦{{ number_format($offer->revenue, 0) }}
-                                        </span>
-
-                                    </td>
-
-                                </tr>
-
-                                @endforeach
-
-                            </tbody>
-
-                        </table>
-
-                    </div>
-
-                    @endif
-
-                </div>
-
-
-                {{-- ================================================================== --}}
-                {{-- OWNER SALES SOURCE REVENUE --}}
-                {{-- ================================================================== --}}
-
-                <div class="overflow-hidden rounded-2xl border border-border bg-white shadow-sm">
-
-                    <div class="border-b border-border px-5 py-4">
-
-                        <div class="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
-
-                            <div>
-
-                                <h3 class="font-bold text-accent">
-                                    Sales Source Revenue
-                                </h3>
-
-                                <p class="mt-1 text-xs text-muted">
-                                    Delivered revenue broken down by sales source.
-                                </p>
-
-                            </div>
-
-
-                            <div class="rounded-lg bg-secondary-light px-3 py-2">
-
-                                <span class="text-xs font-semibold text-secondary">
-                                    Total: ₦{{ number_format($totalSourceRevenue, 0) }}
-                                </span>
-
-                            </div>
-
-                        </div>
-
-                    </div>
-
-
-                    @if ($salesSources->isEmpty())
-
-                    <div class="px-5 py-12 text-center">
-
-                        <p class="text-sm font-medium text-accent">
-                            No sales source revenue yet today.
-                        </p>
-
-                        <p class="mt-1 text-sm text-muted">
-                            Delivered orders with a source will appear here.
-                        </p>
-
-                    </div>
-
-                    @else
-
-                    <div class="overflow-x-auto">
-
-                        <table class="min-w-full divide-y divide-border">
-
-                            <thead class="bg-surface">
-
-                                <tr>
-
-                                    <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-muted">
-                                        Source
-                                    </th>
-
-                                    <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-muted">
-                                        Orders
-                                    </th>
-
-                                    <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-muted">
-                                        Revenue
-                                    </th>
-
-                                    <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-muted">
-                                        Share
-                                    </th>
-
-                                </tr>
-
-                            </thead>
-
-
-                            <tbody class="divide-y divide-border">
-
-                                @foreach ($salesSources as $source)
-
-                                @php
-
-                                $revenuePercentage =
-                                $todayRevenue > 0
-                                ? (($source->revenue / $todayRevenue) * 100)
-                                : 0;
-
-                                @endphp
-
-
-                                <tr class="hover:bg-surface">
-
-                                    <td class="px-5 py-4">
-
-                                        <p class="text-sm font-bold capitalize text-accent">
-                                            {{ $source->source }}
-                                        </p>
-
-                                    </td>
-
-
-                                    <td class="px-5 py-4 text-right">
-
-                                        <span class="text-sm font-semibold text-accent">
-                                            {{ number_format($source->orders) }}
-                                        </span>
-
-                                    </td>
-
-
-                                    <td class="px-5 py-4 text-right">
-
-                                        <span class="text-sm font-extrabold text-accent">
-                                            ₦{{ number_format($source->revenue, 0) }}
-                                        </span>
-
-                                    </td>
-
-
-                                    <td class="px-5 py-4">
-
-                                        <div class="flex items-center justify-end gap-3">
-
-                                            <div class="h-2 w-20 overflow-hidden rounded-full bg-surface">
-
-                                                <div
-                                                    class="h-full rounded-full bg-primary"
-                                                    style="width: {{ min(100, $revenuePercentage) }}%">
-                                                </div>
-
-                                            </div>
-
-
-                                            <span class="w-12 text-right text-xs font-bold text-muted">
-                                                {{ number_format($revenuePercentage, 1) }}%
-                                            </span>
-
-                                        </div>
-
-                                    </td>
-
-                                </tr>
-
-                                @endforeach
-
-                            </tbody>
-
-                        </table>
-
-                    </div>
-
-                    @endif
-
-                </div>
-
-                @endif
-
-
-                
-
-
-                {{-- ================================================================== --}}
-                {{-- PERFORMANCE SUMMARY --}}
-                {{-- ================================================================== --}}
-
-                <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-
-
-                    <div class="rounded-2xl border border-border bg-white p-5 shadow-sm">
-
-                        <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                            Delivered Today
-                        </p>
-
-                        <p class="mt-2 text-2xl font-extrabold text-accent">
-                            {{ number_format($todayDeliveredOrders) }}
-                        </p>
-
-                    </div>
-
-
-                    <div class="rounded-2xl border border-border bg-white p-5 shadow-sm">
-
-                        <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                            Confirmation Rate
-                        </p>
-
-                        <p class="mt-2 text-2xl font-extrabold text-accent">
-                            {{ number_format($confirmationRate, 1) }}%
-                        </p>
-
-                    </div>
-
-
-                    <div class="rounded-2xl border border-border bg-white p-5 shadow-sm">
-
-                        <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                            Delivery Success
-                        </p>
-
-                        <p class="mt-2 text-2xl font-extrabold text-accent">
-                            {{ number_format($deliverySuccessRate, 1) }}%
-                        </p>
-
-                    </div>
-
-
-                    @if ($isOwner)
-
-                    <div class="rounded-2xl border border-border bg-white p-5 shadow-sm">
-
-                        <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                            Average Order Value
-                        </p>
-
-                        <p class="mt-2 text-2xl font-extrabold text-accent">
-                            ₦{{ number_format($averageOrderValue, 0) }}
-                        </p>
-
-                    </div>
-
-                    @else
-
-                    <div class="rounded-2xl border border-border bg-white p-5 shadow-sm">
-
-                        <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                            Orders in Pipeline
-                        </p>
-
-                        <p class="mt-2 text-2xl font-extrabold text-accent">
-                            {{ number_format($pipelineCounts->sum()) }}
-                        </p>
-
-                    </div>
-
-                    @endif
-
-                </div>
-
-
-                {{-- ================================================================== --}}
-                {{-- RECENT ORDERS + DELIVERED --}}
-                {{-- ================================================================== --}}
-
-                <div class="grid gap-6 xl:grid-cols-3">
-
-
-                    {{-- Recent Orders --}}
-                    <div class="overflow-hidden rounded-2xl border border-border bg-white shadow-sm xl:col-span-2">
-
-                        <div class="flex items-center justify-between border-b border-border px-5 py-4">
-
-                            <div>
-
-                                <h3 class="font-bold text-accent">
-                                    Recent Orders
-                                </h3>
-
-                                <p class="mt-1 text-xs text-muted">
-
-                                    @if ($canViewAllOrders)
-                                    Latest orders received by the CRM
-                                    @else
-                                    Latest orders assigned to you
-                                    @endif
-
-                                </p>
-
-                            </div>
-
-
-                            <a
-                                href="{{ route('orders.index') }}"
-                                class="text-sm font-bold text-primary hover:text-primary-dark">
-                                View all
-                            </a>
-
-                        </div>
-
-
-                        <div class="overflow-x-auto">
-
-                            <table class="min-w-full divide-y divide-border">
-
-                                <thead class="bg-surface">
-
-                                    <tr>
-
-                                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-muted">
-                                            Order
-                                        </th>
-
-                                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-muted">
-                                            Customer
-                                        </th>
-
-                                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-muted">
-                                            Amount
-                                        </th>
-
-                                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-muted">
-                                            Status
-                                        </th>
-
-                                        <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-muted">
-                                            Time
-                                        </th>
-
-                                    </tr>
-
-                                </thead>
-
-
-                                <tbody class="divide-y divide-border">
-
-                                    @forelse($recentOrders as $order)
-
-                                    @php
-
-                                    $status = strtolower(
-                                    str_replace(
-                                    ' ',
-                                    '_',
-                                    $order->status
-                                    )
-                                    );
-
-
-                                    $statusClasses = [
-
-                                    'new' =>
-                                    'bg-gray-100 text-gray-700',
-
-                                    'pending_confirmation' =>
-                                    'bg-yellow-50 text-yellow-700',
-
-                                    'confirmed' =>
-                                    'bg-blue-50 text-blue-700',
-
-                                    'processing' =>
-                                    'bg-purple-50 text-purple-700',
-
-                                    'assigned' =>
-                                    'bg-indigo-50 text-indigo-700',
-
-                                    'out_for_delivery' =>
-                                    'bg-orange-50 text-orange-700',
-
-                                    'delivered' =>
-                                    'bg-green-50 text-green-700',
-
-                                    'failed_delivery' =>
-                                    'bg-red-50 text-red-700',
-
-                                    'returned' =>
-                                    'bg-orange-50 text-orange-700',
-
-                                    'cancelled' =>
-                                    'bg-gray-100 text-gray-600',
-
-                                    ];
-
-
-                                    $statusClass =
-                                    $statusClasses[$status]
-                                    ?? 'bg-gray-100 text-gray-700';
-
-                                    @endphp
-
-
-                                    <tr class="hover:bg-surface">
-
-
-                                        <td class="whitespace-nowrap px-5 py-4">
-
-                                            <a
-                                                href="{{ route('orders.show', $order) }}"
-                                                class="text-sm font-bold text-primary hover:text-primary-dark">
-                                                {{ $order->order_number }}
-                                            </a>
-
-                                        </td>
-
-
-                                        <td class="px-5 py-4">
-
-                                            <p class="text-sm font-medium text-accent">
-                                                {{ $order->customer?->name ?? '—' }}
-                                            </p>
-
-                                            <p class="mt-1 text-xs text-muted">
-                                                {{ $order->customer?->phone ?? '—' }}
-                                            </p>
-
-                                        </td>
-
-
-                                        <td class="whitespace-nowrap px-5 py-4">
-
-                                            <span class="text-sm font-bold text-accent">
-                                                ₦{{ number_format($order->total_amount, 0) }}
-                                            </span>
-
-                                        </td>
-
-
-                                        <td class="whitespace-nowrap px-5 py-4">
-
-                                            <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-bold {{ $statusClass }}">
-                                                {{ ucwords(str_replace('_', ' ', $status)) }}
-                                            </span>
-
-                                        </td>
-
-
-                                        <td class="whitespace-nowrap px-5 py-4 text-right">
-
-                                            <span class="text-xs text-muted">
-                                                {{ $order->created_at->format('g:i A') }}
-                                            </span>
-
-                                        </td>
-
-                                    </tr>
-
-                                    @empty
-
-                                    <tr>
-
-                                        <td
-                                            colspan="5"
-                                            class="px-5 py-12 text-center">
-
-                                            <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-surface text-muted">
-
-                                                <svg
-                                                    class="h-6 w-6"
-                                                    fill="none"
-                                                    stroke="currentColor"
-                                                    viewBox="0 0 24 24">
-
-                                                    <path
-                                                        fill="none"
-                                                        stroke="currentColor"
-                                                        stroke-width="1.7"
-                                                        d="M7 4h10l2 4H5l2-4Zm-2 4v11h14V8M9 12h6" />
-
-                                                </svg>
-
-                                            </div>
-
-
-                                            <h4 class="mt-4 text-sm font-bold text-accent">
-                                                No orders yet
-                                            </h4>
-
-
-                                            <p class="mx-auto mt-1 max-w-sm text-sm text-muted">
-                                                Orders will appear here when they are received.
-                                            </p>
-
-                                        </td>
-
-                                    </tr>
-
-                                    @endforelse
-
-                                </tbody>
-
-                            </table>
-
-                        </div>
-
-                    </div>
-
-
-                    {{-- Delivered Today --}}
-                    <div class="overflow-hidden rounded-2xl border border-border bg-white shadow-sm">
-
-                        <div class="border-b border-border px-5 py-4">
-
-                            <h3 class="font-bold text-accent">
-                                Delivered Today
-                            </h3>
-
-                            <p class="mt-1 text-xs text-muted">
-                                Recently completed deliveries
-                            </p>
-
-                        </div>
-
-
-                        <div class="divide-y divide-border">
-
-                            @forelse($deliveredOrdersToday as $order)
-
-                            <div class="px-5 py-4">
-
-                                <div class="flex items-start justify-between gap-3">
-
-                                    <div class="min-w-0">
-
-                                        <a
-                                            href="{{ route('orders.show', $order) }}"
-                                            class="text-sm font-bold text-primary hover:text-primary-dark">
-                                            {{ $order->order_number }}
-                                        </a>
-
-                                        <p class="mt-1 truncate text-xs text-muted">
-                                            {{ $order->customer?->name ?? '—' }}
-                                        </p>
-
-                                    </div>
-
-
-                                    <span class="shrink-0 rounded-full bg-green-50 px-2.5 py-1 text-xs font-bold text-green-700">
-                                        Delivered
-                                    </span>
-
-                                </div>
-
-
-                                <p class="mt-3 text-xs text-muted">
-                                    {{ optional($order->delivered_at)->format('g:i A') }}
-                                </p>
-
-                            </div>
-
-                            @empty
-
-                            <div class="px-5 py-12 text-center">
-
-                                <p class="text-sm text-muted">
-                                    No delivered orders today.
-                                </p>
-
-                            </div>
-
-                            @endforelse
-
-                        </div>
-
-                    </div>
-
-
-                </div>
-
-
-                {{-- ================================================================== --}}
-                {{-- ACTION REQUIRED --}}
-                {{-- ================================================================== --}}
-
-                <div>
-
-                    <div class="mb-4">
-
-                        <h3 class="text-lg font-bold text-accent">
-                            Action Required
-                        </h3>
-
-                        <p class="mt-1 text-sm text-muted">
-                            These queues need attention from your team.
-                        </p>
-
-                    </div>
-
-
-                    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-
-
-                        {{-- Confirmation --}}
-                        <a
-                            href="{{ route('orders.index') }}"
-                            class="group rounded-2xl border border-border bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-primary hover:shadow-md">
-
-                            <div class="flex items-center justify-between">
-
-                                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-light text-primary">
-
-                                    <svg
-                                        class="h-5 w-5"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        viewBox="0 0 24 24">
-
-                                        <path
-                                            fill="none"
-                                            stroke="currentColor"
-                                            stroke-width="1.8"
-                                            d="M12 8v4l2.5 2.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-
-                                    </svg>
-
-                                </div>
-
-
-                                <span class="text-2xl font-extrabold text-accent">
-                                    {{ $awaitingConfirmation }}
-                                </span>
-
-                            </div>
-
-
-                            <p class="mt-4 text-sm font-bold text-accent">
-                                Confirmation Queue
-                            </p>
-
-
-                            <p class="mt-1 text-xs text-muted">
-                                Orders waiting for confirmation
-                            </p>
-
-                        </a>
-
-
-                        {{-- Dispatch --}}
-                        <a
-                            href="{{ route('orders.dispatch-queue') }}"
-                            class="group rounded-2xl border border-border bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-secondary hover:shadow-md">
-
-                            <div class="flex items-center justify-between">
-
-                                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-secondary-light text-secondary">
-
-                                    <svg
-                                        class="h-5 w-5"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        viewBox="0 0 24 24">
-
-                                        <path
-                                            fill="none"
-                                            stroke="currentColor"
-                                            stroke-width="1.8"
-                                            d="M3 7h13v10H3V7Zm13 4h3l2 2v4h-5v-6Z" />
-
-                                    </svg>
-
-                                </div>
-
-
-                                <span class="text-2xl font-extrabold text-accent">
-                                    {{ $confirmedQueue }}
-                                </span>
-
-                            </div>
-
-
-                            <p class="mt-4 text-sm font-bold text-accent">
-                                Dispatch Queue
-                            </p>
-
-
-                            <p class="mt-1 text-xs text-muted">
-                                Confirmed orders ready for fulfillment
-                            </p>
-
-                        </a>
-
-
-                        {{-- Processing --}}
-                        <a
-                            href="{{ route('orders.index') }}"
-                            class="group rounded-2xl border border-border bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-purple-300 hover:shadow-md">
-
-                            <div class="flex items-center justify-between">
-
-                                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-50 text-purple-600">
-
-                                    <svg
-                                        class="h-5 w-5"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        viewBox="0 0 24 24">
-
-                                        <path
-                                            fill="none"
-                                            stroke="currentColor"
-                                            stroke-width="1.8"
-                                            d="M12 6v6l4 2" />
-
-                                    </svg>
-
-                                </div>
-
-
-                                <span class="text-2xl font-extrabold text-accent">
-                                    {{ $processingQueue }}
-                                </span>
-
-                            </div>
-
-
-                            <p class="mt-4 text-sm font-bold text-accent">
-                                Processing
-                            </p>
-
-
-                            <p class="mt-1 text-xs text-muted">
-                                Orders being prepared
-                            </p>
-
-                        </a>
-
-
-                        {{-- Out for Delivery --}}
-                        <a
-                            href="{{ route('orders.out-for-delivery') }}"
-                            class="group rounded-2xl border border-border bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md">
-
-                            <div class="flex items-center justify-between">
-
-                                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-info">
-
-                                    <svg
-                                        class="h-5 w-5"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        viewBox="0 0 24 24">
-
-                                        <path
-                                            fill="none"
-                                            stroke="currentColor"
-                                            stroke-width="1.8"
-                                            d="M3 7h13v10H3V7Zm13 4h3l2 2v4h-5v-6Z" />
-
-                                    </svg>
-
-                                </div>
-
-
-                                <span class="text-2xl font-extrabold text-accent">
-                                    {{ $outForDelivery }}
-                                </span>
-
-                            </div>
-
-
-                            <p class="mt-4 text-sm font-bold text-accent">
-                                Out for Delivery
-                            </p>
-
-
-                            <p class="mt-1 text-xs text-muted">
-                                Orders currently on the road
-                            </p>
-
-                        </a>
-
-
-                        {{-- Failed Deliveries --}}
-                        <a
-                            href="{{ route('orders.failed-deliveries') }}"
-                            class="group rounded-2xl border border-border bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-red-300 hover:shadow-md">
-
-                            <div class="flex items-center justify-between">
-
-                                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-red-600">
-
-                                    <svg
-                                        class="h-5 w-5"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        viewBox="0 0 24 24">
-
-                                        <path
-                                            fill="none"
-                                            stroke="currentColor"
-                                            stroke-width="1.8"
-                                            d="M12 9v4m0 4h.01M10.3 3.5 2.9 17a2 2 0 0 0 1.8 3h14.6a2 2 0 0 0 1.8-3L13.7 3.5a2 2 0 0 0-3.4 0Z" />
-
-                                    </svg>
-
-                                </div>
-
-
-                                <span class="text-2xl font-extrabold text-red-600">
-                                    {{ $failedDeliveryQueue }}
-                                </span>
-
-                            </div>
-
-
-                            <p class="mt-4 text-sm font-bold text-accent">
-                                Failed Deliveries
-                            </p>
-
-
-                            <p class="mt-1 text-xs text-muted">
-                                Deliveries requiring follow-up
-                            </p>
-
-                        </a>
-
-                    </div>
-
-                </div>
-
-
-                {{-- ================================================================== --}}
-                {{-- ORDER PIPELINE --}}
-                {{-- ================================================================== --}}
-
-                <div class="rounded-2xl border border-border bg-white p-5 shadow-sm">
-
-                    <div class="mb-5">
-
-                        <h3 class="font-bold text-accent">
-                            Order Pipeline
-                        </h3>
-
-                        <p class="mt-1 text-xs text-muted">
-                            Current position of the orders you can access.
-                        </p>
-
-                    </div>
-
-
-                    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5 xl:grid-cols-10">
-
-                        @foreach($pipelineStatuses as $status => $config)
-
-                        <div class="rounded-xl p-3 {{ $config['class'] }}">
-
-                            <p class="text-xs font-semibold">
-                                {{ $config['label'] }}
-                            </p>
-
-
-                            <p class="mt-2 text-2xl font-extrabold">
-                                {{ number_format($pipelineCounts[$status] ?? 0) }}
-                            </p>
-
-                        </div>
-
-                        @endforeach
-
-                    </div>
-
-                </div>
-
-
-                {{-- ================================================================== --}}
-                {{-- ORDER ACTIVITY + INVENTORY --}}
-                {{-- ================================================================== --}}
-
-                <div class="grid gap-6 xl:grid-cols-3">
-
-
-                    {{-- Order Activity --}}
-                    <div class="rounded-2xl border border-border bg-white p-5 shadow-sm xl:col-span-2">
-
-                        <div class="flex items-center justify-between">
-
-                            <div>
-
-                                <h3 class="font-bold text-accent">
-                                    Today's Order Activity
-                                </h3>
-
-                                <p class="mt-1 text-xs text-muted">
-                                    Order volume throughout the day
-                                </p>
-
-                            </div>
-
-
-                            <span class="rounded-full bg-primary-light px-3 py-1 text-xs font-bold text-primary">
-                                {{ $todayOrders }} orders
-                            </span>
-
-                        </div>
-
-
-                        <div class="mt-6 space-y-3">
-
-                            @foreach($hourlyOrders as $item)
-
-                            <div class="flex items-center gap-3">
-
-                                <span class="w-12 shrink-0 text-xs text-muted">
-                                    {{ $item['hour'] }}
-                                </span>
-
-
-                                <div class="h-7 flex-1 overflow-hidden rounded-lg bg-surface">
-
-                                    <div
-                                        class="h-full rounded-lg bg-primary transition-all"
-                                        style="width: {{ ($item['orders'] / $maxHourlyOrders) * 100 }}%">
-                                    </div>
-
-                                </div>
-
-
-                                <span class="w-8 text-right text-xs font-bold text-accent">
-                                    {{ $item['orders'] }}
-                                </span>
-
-                            </div>
-
-                            @endforeach
-
-                        </div>
-
-                    </div>
-
-
-                    {{-- Inventory --}}
-                    <div class="rounded-2xl border border-border bg-white p-5 shadow-sm">
-
-                        <div>
-
-                            <h3 class="font-bold text-accent">
-                                Inventory Overview
-                            </h3>
-
-                            <p class="mt-1 text-xs text-muted">
-                                Current stock position
-                            </p>
-
-                        </div>
-
-
-                        <div class="mt-6 space-y-4">
-
-
-                            <div class="rounded-xl bg-surface p-4">
-
-                                <p class="text-xs font-medium text-muted">
-                                    Active Products
-                                </p>
-
-                                <p class="mt-1 text-xl font-extrabold text-accent">
-                                    {{ number_format($inventoryProducts) }}
-                                </p>
-
-                            </div>
-
-
-                            <div class="rounded-xl bg-secondary-light p-4">
-
-                                <p class="text-xs font-medium text-secondary">
-                                    Available Units
-                                </p>
-
-                                <p class="mt-1 text-xl font-extrabold text-secondary">
-                                    {{ number_format($availableUnits) }}
-                                </p>
-
-                            </div>
-
-
-                            <div class="rounded-xl bg-primary-light p-4">
-
-                                <p class="text-xs font-medium text-primary">
-                                    Reserved Units
-                                </p>
-
-                                <p class="mt-1 text-xl font-extrabold text-primary">
-                                    {{ number_format($reservedUnits) }}
-                                </p>
-
-                            </div>
-
-
-                            <div class="rounded-xl bg-red-50 p-4">
-
-                                <p class="text-xs font-medium text-red-600">
-                                    Low Stock Products
-                                </p>
-
-                                <p class="mt-1 text-xl font-extrabold text-red-600">
-                                    {{ number_format($lowStockCount) }}
-                                </p>
-
-                            </div>
-
-                        </div>
-
-                    </div>
-
-                </div>
-
-
-                {{-- ================================================================== --}}
-                {{-- TOP PRODUCTS --}}
-                {{-- ================================================================== --}}
-
-                <div class="grid gap-6 xl:grid-cols-3">
-                    <div class="overflow-hidden rounded-2xl border border-border bg-white shadow-sm  xl:col-span-2">
-
-                        <div class="border-b border-border px-5 py-4">
-
-                            <h3 class="font-bold text-accent">
-                                Top Products
-                            </h3>
-
-                            <p class="mt-1 text-xs text-muted">
-                                Products appearing in delivered orders today.
-                            </p>
-
-                        </div>
-
-
-                        <div class="divide-y divide-border">
-
-                            @forelse($topProducts as $item)
-
-                            <div class="flex items-center justify-between px-5 py-4">
-
-                                <div class="min-w-0">
-
-                                    <p class="truncate text-sm font-bold text-accent">
-                                        {{ $item->product?->name ?? 'Unknown Product' }}
-                                    </p>
-
-                                    <p class="mt-1 text-xs text-muted">
-                                        SKU: {{ $item->product?->sku ?? '—' }}
-                                    </p>
-
-                                </div>
-
-
-                                <div class="ml-4 text-right">
-
-                                    <p class="text-sm font-extrabold text-accent">
-                                        {{ number_format($item->quantity) }}
-                                    </p>
-
-                                    <p class="text-xs text-muted">
-                                        units
-                                    </p>
-
-                                </div>
-
-                            </div>
-
-                            @empty
-
-                            <div class="px-5 py-10 text-center">
-
-                                <p class="text-sm text-muted">
-                                    No delivered product sales today.
-                                </p>
-
-                            </div>
-
-                            @endforelse
-
-                        </div>
-
-                    </div>
-                    {{-- Low Stock --}}
-                    <div class="overflow-hidden rounded-2xl border border-border bg-white shadow-sm">
-
-                        <div class="flex items-center justify-between border-b border-border px-5 py-4">
-
-                            <div>
-
-                                <h3 class="font-bold text-accent">
-                                    Low Stock
-                                </h3>
-
-                                <p class="mt-1 text-xs text-muted">
-                                    Products that need attention
-                                </p>
-
-                            </div>
-
-
-                            <a
-                                href="{{ route('inventory.index') }}"
-                                class="text-xs font-bold text-primary hover:text-primary-dark">
-                                View
-                            </a>
-
-                        </div>
-
-
-                        <div class="divide-y divide-border">
-
-                            @forelse($lowStockProducts as $product)
-
-                            <div class="flex items-center justify-between px-5 py-4">
-
-                                <div class="min-w-0">
-
-                                    <p class="truncate text-sm font-bold text-accent">
-                                        {{ $product->name }}
-                                    </p>
-
-                                    <p class="mt-1 text-xs text-muted">
-                                        {{ $product->sku }}
-                                    </p>
-
-                                </div>
-
-
-                                <div class="ml-4 text-right">
-
-                                    <p class="text-sm font-extrabold text-red-600">
-                                        {{ number_format($product->available_stock) }}
-                                    </p>
-
-                                    <p class="text-xs text-muted">
-                                        threshold
-                                        {{ number_format($product->low_stock_threshold) }}
-                                    </p>
-
-                                </div>
-
-                            </div>
-
-                            @empty
-
-                            <div class="px-5 py-12 text-center">
-
-                                <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-secondary-light text-secondary">
-
-                                    <svg
-                                        class="h-6 w-6"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        viewBox="0 0 24 24">
-
-                                        <path
-                                            fill="none"
-                                            stroke="currentColor"
-                                            stroke-width="1.7"
-                                            d="M4 7h16M6 7v12h12V7M9 7V5h6v2m-6 4h6" />
-
-                                    </svg>
-
-                                </div>
-
-
-                                <h4 class="mt-4 text-sm font-bold text-accent">
-                                    Inventory looks good
-                                </h4>
-
-
-                                <p class="mt-1 text-sm text-muted">
-                                    No low-stock products to display.
-                                </p>
-
-                            </div>
-
-                            @endforelse
-
-                        </div>
-
-                    </div>
-                </div>
-
-
-
-                {{-- ================================================================== --}}
-                {{-- QUICK ACTIONS --}}
-                {{-- ================================================================== --}}
-
-                <div class="rounded-2xl bg-accent p-6 shadow-sm">
-
-                    <div class="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-
-                        <div>
-
-                            <h3 class="text-lg font-bold text-white">
-                                Quick Actions
-                            </h3>
-
-                            <p class="mt-1 text-sm text-white/70">
-                                Get directly to the areas that need attention.
-                            </p>
-
-                        </div>
-
-
-                        <div class="flex flex-wrap gap-3">
-
-                            <a
-                                href="{{ route('orders.index') }}"
-                                class="rounded-lg bg-white px-4 py-2.5 text-sm font-bold text-accent transition hover:bg-gray-100">
-                                Orders
-                            </a>
-
-
-                            <a
-                                href="{{ route('orders.dispatch-queue') }}"
-                                class="rounded-lg bg-white/10 px-4 py-2.5 text-sm font-bold text-white ring-1 ring-white/20 transition hover:bg-white/20">
-                                Dispatch
-                            </a>
-
-
-                            <a
-                                href="{{ route('inventory.index') }}"
-                                class="rounded-lg bg-white/10 px-4 py-2.5 text-sm font-bold text-white ring-1 ring-white/20 transition hover:bg-white/20">
-                                Inventory
-                            </a>
-
-
-                            @if ($user->can('products.view'))
-
-                            <a
-                                href="{{ route('products.index') }}"
-                                class="rounded-lg bg-white/10 px-4 py-2.5 text-sm font-bold text-white ring-1 ring-white/20 transition hover:bg-white/20">
-                                Products
-                            </a>
-
-                            @endif
-
-                        </div>
-
-                    </div>
-
-                </div>
-
+            </form>
+        </div>
+
+        @if ($dateError)
+            <div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ $dateError }}</div>
+        @endif
+
+        @if (! $canViewDashboard)
+            <div class="rounded-2xl border border-border bg-white p-8 text-center shadow-sm">
+                <h2 class="text-lg font-bold text-accent">Dashboard access unavailable</h2>
+                <p class="mt-2 text-sm text-muted">Your account does not have permission to view dashboard information.</p>
             </div>
+        @else
+            @if ($canViewBusinessMetrics)
+                <div>
+                    <div class="mb-3 flex items-center justify-between"><h2 class="text-base font-bold text-accent">Business KPIs</h2><span class="text-xs text-muted">Compared with the previous equivalent period</span></div>
+                    <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+                        @php
+                            $ownerCards = [
+                                ['Net Revenue', $money($netRevenue), $change($netRevenue, $previousRevenue), 'Revenue from delivered orders created in this period'],
+                                ['Net Profit', $money($netProfit), $change($netProfit, $previousNetProfit), 'Gross profit less recorded expenses'],
+                                ['Total Orders', number_format($totalOrders), $change($totalOrders, $previousOrders), 'Orders created in this period'],
+                                ['Average Order Value', $money($aov), $change($aov, $previousAov), 'Revenue per delivered order'],
+                                ['ROAS', 'Not tracked', null, 'Ad spend integration required'],
+                                ['CAC', 'Not tracked', null, 'Acquisition spend and new-customer attribution required'],
+                                ['Delivery Success Rate', number_format($deliverySuccessRate, 1) . '%', $change($deliverySuccessRate, $previousDeliverySuccessRate), 'Delivered orders ÷ all orders created in this period'],
+                                ['Inventory Value', $money($inventoryValue), null, 'Physical stock × current product cost'],
+                                ['Gross Profit Margin', number_format($grossMargin, 1) . '%', null, 'Gross profit ÷ revenue from delivered orders in this period'],
+                                ['Repeat Purchase Rate', number_format($repeatPurchaseRate, 1) . '%', null, 'Repeat delivered customers in this period'],
+                            ];
+                        @endphp
+                        @foreach ($ownerCards as [$label, $value, $delta, $description])
+                            <div class="rounded-xl border border-border bg-white p-4 shadow-sm">
+                                <p class="text-xs font-semibold uppercase tracking-wide text-muted">{{ $label }}</p>
+                                <p class="mt-2 text-2xl font-extrabold text-accent">{{ $value }}</p>
+                                @if ($delta !== null)
+                                    <p class="mt-1 text-xs font-semibold {{ $delta >= 0 ? 'text-green-700' : 'text-red-600' }}">{{ $delta >= 0 ? '+' : '' }}{{ number_format($delta, 1) }}% vs previous period</p>
+                                @endif
+                                <p class="mt-2 text-xs leading-5 text-muted">{{ $description }}</p>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
 
+                <div class="grid gap-4 xl:grid-cols-3">
+                    <section class="rounded-xl border border-border bg-white p-5 shadow-sm xl:col-span-2">
+                        <div class="flex items-center justify-between"><h2 class="font-bold text-accent">Sales & profitability</h2><span class="text-xs text-muted">Selected period</span></div>
+                        <div class="mt-4 grid gap-4 sm:grid-cols-3">
+                            <div class="rounded-lg bg-surface p-4"><p class="text-xs text-muted">Delivered revenue</p><p class="mt-1 text-lg font-extrabold text-accent">{{ $money($netRevenue) }}</p></div>
+                            <div class="rounded-lg bg-surface p-4"><p class="text-xs text-muted">Cost of goods sold</p><p class="mt-1 text-lg font-extrabold text-accent">{{ $money($cogs) }}</p></div>
+                            <div class="rounded-lg bg-surface p-4"><p class="text-xs text-muted">Recorded expenses</p><p class="mt-1 text-lg font-extrabold text-accent">{{ $money($expenseTotal) }}</p></div>
+                        </div>
+                        <p class="mt-3 text-xs leading-5 text-muted">Profit figures use current product cost prices and all Finance Transactions marked as expenses. If inventory purchases are also recorded as expenses, net profit may double-count those costs. Refunds are not deducted because no refund data source is currently connected.</p>
+                    </section>
+                    <section class="rounded-xl border border-border bg-white p-5 shadow-sm">
+                        <h2 class="font-bold text-accent">Delivery outcomes</h2><p class="mt-1 text-xs text-muted">Current statuses of orders created in the selected period</p>
+                        <div class="mt-4 space-y-4">
+                            @foreach ([['Delivered', $deliveredCount, 'bg-green-500'], ['Failed', $failedCount, 'bg-red-500'], ['Returned', $returnedCount, 'bg-amber-500']] as [$label, $count, $bar])
+                                <div><div class="mb-1 flex justify-between text-sm"><span class="text-secondary">{{ $label }}</span><strong class="text-accent">{{ number_format($count) }}</strong></div><div class="h-2 overflow-hidden rounded-full bg-surface"><div class="h-full {{ $bar }}" style="width: {{ $totalOrders > 0 ? min(100, ($count / $totalOrders) * 100) : 0 }}%"></div></div></div>
+                            @endforeach
+                        </div>
+                    </section>
+                </div>
+            @else
+                <div>
+                    <div class="mb-3 flex items-center justify-between"><h2 class="text-base font-bold text-accent">My sales KPIs</h2><span class="text-xs text-muted">Assigned orders only</span></div>
+                    <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                        @foreach ([['Assigned Orders', number_format($assignedOrders), 'Orders assigned to you in the selected period'], ['Confirmed Orders', number_format($confirmedOrders), 'Orders moved to confirmed during the selected period'], ['Confirmation Rate', number_format($confirmationRate, 1) . '%', 'Confirmed orders ÷ orders assigned in the period'], ['Pending Orders', number_format($pendingOrders), 'Currently awaiting confirmation or follow-up'], ['Successful Calls', 'Not tracked', 'Call outcome tracking is not connected'], ['Average Response Time', 'Not tracked', 'First-response timestamps are not available']] as [$label, $value, $description])
+                            <div class="rounded-xl border border-border bg-white p-5 shadow-sm"><p class="text-xs font-semibold uppercase tracking-wide text-muted">{{ $label }}</p><p class="mt-2 text-3xl font-extrabold text-accent">{{ $value }}</p><p class="mt-2 text-xs leading-5 text-muted">{{ $description }}</p></div>
+                        @endforeach
+                    </div>
+                </div>
             @endif
 
+            <div class="grid gap-4 xl:grid-cols-2">
+                <section class="rounded-xl border border-border bg-white p-5 shadow-sm">
+                    <div class="flex items-center justify-between"><h2 class="font-bold text-accent">Order status breakdown</h2><span class="text-xs text-muted">Orders created in period</span></div>
+                    @if ($statusBreakdown->isEmpty())
+                        <p class="mt-5 text-sm text-muted">No orders in this reporting period.</p>
+                    @else
+                        <div class="mt-4 space-y-3">
+                            @foreach ($statusBreakdown as $item)
+                                <div class="flex items-center justify-between gap-3"><span class="text-sm text-secondary">{{ \Illuminate\Support\Str::headline($item->status) }}</span><span class="rounded-lg bg-surface px-3 py-1 text-sm font-bold text-accent">{{ number_format($item->aggregate) }}</span></div>
+                            @endforeach
+                        </div>
+                    @endif
+                </section>
+
+                <section class="rounded-xl border border-border bg-white p-5 shadow-sm">
+                    <div class="flex items-center justify-between"><h2 class="font-bold text-accent">{{ $canViewBusinessMetrics ? 'Top selling products' : 'My recent orders' }}</h2>@if ($canViewBusinessMetrics)<span class="text-xs text-muted">Delivered units</span>@endif</div>
+                    @if ($canViewBusinessMetrics)
+                        @forelse ($topProducts as $product)
+                            <div class="mt-4 flex items-center justify-between gap-3 border-b border-border pb-3 last:border-0"><span class="text-sm font-medium text-accent">{{ $product->product_name }}</span><span class="text-right"><strong class="block text-sm text-accent">{{ number_format($product->units_sold) }} units</strong><span class="text-xs text-muted">{{ $money($product->sales_value) }}</span></span></div>
+                        @empty
+                            <p class="mt-5 text-sm text-muted">No delivered product sales in this period.</p>
+                        @endforelse
+                    @else
+                        @forelse ($recentOrders as $order)
+                            <div class="mt-4 flex items-center justify-between gap-3 border-b border-border pb-3 last:border-0"><div><p class="text-sm font-semibold text-accent">{{ $order->order_number }}</p><p class="text-xs text-muted">{{ $order->customer?->name ?? 'Customer unavailable' }}</p></div><span class="rounded-lg bg-surface px-2.5 py-1 text-xs font-semibold text-secondary">{{ \Illuminate\Support\Str::headline($order->status) }}</span></div>
+                        @empty
+                            <p class="mt-5 text-sm text-muted">No assigned orders found.</p>
+                        @endforelse
+                    @endif
+                </section>
+            </div>
+
+            @if ($canViewBusinessMetrics)
+                <section class="rounded-xl border border-border bg-white p-5 shadow-sm">
+                    <div class="flex items-center justify-between"><h2 class="font-bold text-accent">Inventory attention</h2><span class="text-xs text-muted">Available units at or below low-stock threshold</span></div>
+                    @forelse ($lowStockProducts as $product)
+                        <div class="mt-3 flex items-center justify-between gap-3 border-b border-border pb-3 last:border-0"><span class="text-sm font-medium text-accent">{{ $product->name }}</span><span class="text-xs font-semibold {{ $product->available_stock <= 0 ? 'text-red-600' : 'text-amber-700' }}">{{ number_format($product->available_stock) }} available · threshold {{ number_format($product->low_stock_threshold) }}</span></div>
+                    @empty
+                        <p class="mt-4 text-sm text-muted">No products are currently at or below their low-stock threshold.</p>
+                    @endforelse
+                </section>
+            @endif
+
+            <section class="rounded-xl border border-border bg-white p-5 shadow-sm">
+                <div class="flex items-center justify-between"><h2 class="font-bold text-accent">Recent orders</h2><a href="{{ route('orders.index') }}" class="text-sm font-semibold text-primary hover:underline">View orders</a></div>
+                @if ($recentOrders->isEmpty())
+                    <p class="mt-4 text-sm text-muted">No orders available for this account.</p>
+                @else
+                    <div class="mt-4 overflow-x-auto"><table class="min-w-full text-left text-sm"><thead><tr class="border-b border-border text-xs uppercase tracking-wide text-muted"><th class="px-3 py-3">Order</th><th class="px-3 py-3">Customer</th><th class="px-3 py-3">Status</th><th class="px-3 py-3">Date</th>@if ($canViewBusinessMetrics)<th class="px-3 py-3 text-right">Amount</th>@endif</tr></thead><tbody>
+                        @foreach ($recentOrders as $order)
+                            <tr class="border-b border-border last:border-0"><td class="px-3 py-3 font-semibold text-accent">{{ $order->order_number }}</td><td class="px-3 py-3 text-secondary">{{ $order->customer?->name ?? '—' }}</td><td class="px-3 py-3"><span class="rounded-md bg-surface px-2 py-1 text-xs font-semibold text-secondary">{{ \Illuminate\Support\Str::headline($order->status) }}</span></td><td class="px-3 py-3 text-secondary">{{ $order->created_at?->format('M j, Y') }}</td>@if ($canViewBusinessMetrics)<td class="px-3 py-3 text-right font-semibold text-accent">{{ $money($order->total_amount) }}</td>@endif</tr>
+                        @endforeach
+                    </tbody></table></div>
+                @endif
+            </section>
+        @endif
+    </div>
 </x-layouts.app>

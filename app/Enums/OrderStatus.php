@@ -86,10 +86,16 @@ enum OrderStatus: string
             ],
             self::CONFIRMED => [
                 self::PROCESSING,
+                self::RESCHEDULED,
+                self::NOT_PICKING_CALLS,
+                self::SWITCHED_OFF,
                 self::CANCELLED,
             ],
             self::PROCESSING => [
                 self::CONFIRMED,
+                self::RESCHEDULED,
+                self::NOT_PICKING_CALLS,
+                self::SWITCHED_OFF,
                 self::ASSIGNED,
                 self::CANCELLED,
             ],

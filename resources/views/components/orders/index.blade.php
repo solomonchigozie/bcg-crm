@@ -474,24 +474,25 @@ new
 
 
 
-    {{-- Filters --}}
-    <div class="rounded-2xl border border-border bg-white p-4 shadow-sm">
 
-        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    {{-- Filters --}}
+    <div class="w-full min-w-0 overflow-hidden rounded-2xl border border-border bg-white p-3 sm:p-4 shadow-sm">
+
+        <div class="grid w-full min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
 
             {{-- Search --}}
-            <div class="xl:col-span-2">
+            <div class="min-w-0 xl:col-span-2">
                 <input
                     type="text"
                     wire:model.live.debounce.300ms="search"
                     placeholder="Search order number, customer or phone..."
-                    class="h-11 w-full rounded-xl border border-border bg-white px-4 text-sm text-accent outline-none transition placeholder:text-muted-light focus:border-primary focus:ring-2 focus:ring-primary/10" />
+                    class="h-11 w-full min-w-0 max-w-full rounded-xl border border-border bg-white px-4 text-sm text-accent outline-none transition placeholder:text-muted-light focus:border-primary focus:ring-2 focus:ring-primary/10" />
             </div>
 
             {{-- Date --}}
             <select
                 wire:model.live="dateFilter"
-                class="h-11 rounded-xl border border-border bg-white px-3 text-sm text-accent outline-none focus:border-primary focus:ring-2 focus:ring-primary/10">
+                class="h-11 w-full min-w-0 max-w-full rounded-xl border border-border bg-white px-3 text-sm text-accent outline-none focus:border-primary focus:ring-2 focus:ring-primary/10">
                 <option value="">All dates</option>
                 <option value="today">Today</option>
                 <option value="yesterday">Yesterday</option>
@@ -507,7 +508,7 @@ new
             {{-- Status --}}
             <select
                 wire:model.live="status"
-                class="h-11 rounded-xl border border-border bg-white px-3 text-sm text-accent outline-none focus:border-primary focus:ring-2 focus:ring-primary/10">
+                class="h-11 w-full min-w-0 max-w-full rounded-xl border border-border bg-white px-3 text-sm text-accent outline-none focus:border-primary focus:ring-2 focus:ring-primary/10">
                 <option value="">All statuses</option>
 
                 @foreach ($statuses as $orderStatus)
@@ -520,7 +521,7 @@ new
             {{-- Product --}}
             <select
                 wire:model.live="productId"
-                class="h-11 rounded-xl border border-border bg-white px-3 text-sm text-accent outline-none focus:border-primary focus:ring-2 focus:ring-primary/10">
+                class="h-11 w-full min-w-0 max-w-full rounded-xl border border-border bg-white px-3 text-sm text-accent outline-none focus:border-primary focus:ring-2 focus:ring-primary/10">
                 <option value="">All products</option>
 
                 @foreach ($products as $product)
@@ -536,7 +537,7 @@ new
             {{-- Customer State --}}
             <select
                 wire:model.live="stateFilter"
-                class="h-11 rounded-xl border border-border bg-white px-3 text-sm text-accent outline-none focus:border-primary focus:ring-2 focus:ring-primary/10">
+                class="h-11 w-full min-w-0 max-w-full rounded-xl border border-border bg-white px-3 text-sm text-accent outline-none focus:border-primary focus:ring-2 focus:ring-primary/10">
                 <option value="">All states</option>
 
                 @foreach ($states as $state)
@@ -547,7 +548,7 @@ new
             {{-- Sales Rep --}}
             <select
                 wire:model.live="salesRepId"
-                class="h-11 rounded-xl border border-border bg-white px-3 text-sm text-accent outline-none focus:border-primary focus:ring-2 focus:ring-primary/10">
+                class="h-11 w-full min-w-0 max-w-full rounded-xl border border-border bg-white px-3 text-sm text-accent outline-none focus:border-primary focus:ring-2 focus:ring-primary/10">
                 <option value="">All sales reps</option>
 
                 @foreach ($salesReps as $salesRep)
@@ -560,7 +561,7 @@ new
             {{-- Delivery Agent --}}
             <select
                 wire:model.live="deliveryAgentId"
-                class="h-11 rounded-xl border border-border bg-white px-3 text-sm text-accent outline-none focus:border-primary focus:ring-2 focus:ring-primary/10">
+                class="h-11 w-full min-w-0 max-w-full rounded-xl border border-border bg-white px-3 text-sm text-accent outline-none focus:border-primary focus:ring-2 focus:ring-primary/10">
                 <option value="">All delivery agents</option>
 
                 @foreach ($deliveryAgents as $agent)
@@ -574,9 +575,9 @@ new
 
         {{-- Custom Date Range --}}
         @if ($dateFilter === 'custom')
-        <div class="mt-3 grid gap-3 sm:grid-cols-2">
+        <div class="mt-3 grid w-full min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
 
-            <div>
+            <div class="min-w-0">
                 <label class="mb-1.5 block text-xs font-semibold text-muted">
                     From date
                 </label>
@@ -584,10 +585,10 @@ new
                 <input
                     type="date"
                     wire:model.live="dateFrom"
-                    class="h-11 w-full rounded-xl border border-border bg-white px-3 text-sm text-accent outline-none focus:border-primary focus:ring-2 focus:ring-primary/10" />
+                    class="h-11 w-full min-w-0 max-w-full rounded-xl border border-border bg-white px-3 text-sm text-accent outline-none focus:border-primary focus:ring-2 focus:ring-primary/10" />
             </div>
 
-            <div>
+            <div class="min-w-0">
                 <label class="mb-1.5 block text-xs font-semibold text-muted">
                     To date
                 </label>
@@ -596,7 +597,7 @@ new
                     type="date"
                     wire:model.live="dateTo"
                     min="{{ $dateFrom ?: '' }}"
-                    class="h-11 w-full rounded-xl border border-border bg-white px-3 text-sm text-accent outline-none focus:border-primary focus:ring-2 focus:ring-primary/10" />
+                    class="h-11 w-full min-w-0 max-w-full rounded-xl border border-border bg-white px-3 text-sm text-accent outline-none focus:border-primary focus:ring-2 focus:ring-primary/10" />
             </div>
 
         </div>
@@ -625,6 +626,9 @@ new
         @endif
 
     </div>
+
+
+
 
 
     {{-- Orders table --}}
@@ -694,10 +698,11 @@ new
 
                     // Normalize Nigerian phone number for WhatsApp and calling
                     $phone = preg_replace('/\D/', '', $order->customer->phone ?? '');
+                    $whatsphone = preg_replace('/\D/', '', $order->whatsapp_number ?? '');
 
-                    $whatsappPhone = str_starts_with($phone, '0')
-                    ? '234' . substr($phone, 1)
-                    : $phone;
+                    $whatsappPhone = str_starts_with($whatsphone, '0')
+                    ? '234' . substr($whatsphone, 1)
+                    : $whatsphone;
 
                     $editableStatuses = [
                     'new',
@@ -746,6 +751,7 @@ new
                                     </svg>
                                 </a>
 
+                                @if(!empty($order->whatsapp_number)) 
                                 <a
                                     href="https://wa.me/{{ $whatsappPhone }}"
                                     target="_blank"
@@ -756,6 +762,7 @@ new
                                         <path d="M20.52 3.48A11.87 11.87 0 0012.05 0C5.45 0 .08 5.37.08 11.97c0 2.11.55 4.17 1.59 5.99L0 24l6.2-1.63a11.96 11.96 0 005.85 1.49h.01c6.6 0 11.97-5.37 11.97-11.97a11.9 11.9 0 00-3.51-8.41ZM12.06 21.8a9.9 9.9 0 01-5.04-1.38l-.36-.21-3.68.97.98-3.59-.23-.37a9.88 9.88 0 01-1.52-5.25c0-5.45 4.44-9.89 9.9-9.89a9.83 9.83 0 017 2.9 9.83 9.83 0 012.89 7c0 5.46-4.44 9.9-9.9 9.9Zm5.43-7.41c-.3-.15-1.77-.87-2.04-.97-.28-.1-.48-.15-.68.15-.2.3-.78.97-.96 1.17-.18.2-.35.22-.65.07-.3-.15-1.27-.47-2.42-1.5-.9-.8-1.51-1.78-1.69-2.08-.18-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.18.2-.3.3-.5.1-.2.05-.38-.03-.53-.07-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.8.37-.28.3-1.04 1.02-1.04 2.49s1.07 2.88 1.22 3.08c.15.2 2.1 3.21 5.09 4.5.71.3 1.27.49 1.7.63.72.23 1.37.2 1.89.12.58-.09 1.77-.72 2.02-1.42.25-.7.18-1.3.18-1.42-.08-.13-.28-.2-.58-.35Z" />
                                     </svg>
                                 </a>
+                                @endif
 
                             </div>
                         </td>
@@ -769,7 +776,7 @@ new
                             </p>
 
                             <p class="mt-0.5 truncate text-[10px] text-muted">
-                                {{ $order->customer->phone }} · {{ $order->customer->state }}
+                                {{ $order->customer->phone }} 路 {{ $order->customer->state }}
                             </p>
                         </td>
 
@@ -780,7 +787,7 @@ new
                             </p>
 
                             <p class="mt-0.5 text-xs font-bold text-accent">
-                                ₦{{ number_format((float) $order->total_amount, 0) }}
+                                鈧{ number_format((float) $order->total_amount, 0) }}
                             </p>
                         </td>
 
