@@ -123,7 +123,6 @@ class extends Component
                 ->orderBy('name')
                 ->get(),
             'products' => Product::query()
-                ->where('is_active', true)
                 ->orderBy('name')
                 ->get(),
             'totalUnits' => $totalUnits,
@@ -242,6 +241,7 @@ class extends Component
                 <thead class="bg-slate-50/90">
                     <tr>
                         <th class="px-5 py-4 text-left text-xs font-semibold uppercase tracking-wide text-muted">Delivery agent</th>
+                        <th class="px-5 py-4 text-left text-xs font-semibold uppercase tracking-wide text-muted">Contact</th>
                         <th class="px-5 py-4 text-left text-xs font-semibold uppercase tracking-wide text-muted">Product</th>
                         <th class="px-5 py-4 text-right text-xs font-semibold uppercase tracking-wide text-muted">Physical</th>
                         <th class="px-5 py-4 text-right text-xs font-semibold uppercase tracking-wide text-muted">Reserved</th>
@@ -262,6 +262,10 @@ class extends Component
                             <td class="px-5 py-4">
                                 <p class="font-semibold text-accent">{{ $stock->location->deliveryAgent?->name ?? $stock->location->name }}</p>
                                 <p class="mt-1 text-xs text-muted">{{ $stock->location->city }}@if($stock->location->city && $stock->location->state), @endif{{ $stock->location->state }}</p>
+                            </td>
+                            <td class="px-5 py-4">
+                                <p class="text-sm font-medium text-accent">{{ $stock->location->deliveryAgent?->phone ?? '—' }}</p>
+                                <p class="mt-1 text-xs text-muted">{{ $stock->location->deliveryAgent?->email ?? '' }}</p>
                             </td>
                             <td class="px-5 py-4">
                                 <p class="font-semibold text-accent">{{ $stock->product->name }}</p>
@@ -286,7 +290,7 @@ class extends Component
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="px-6 py-16 text-center">
+                            <td colspan="9" class="px-6 py-16 text-center">
                                 <p class="text-sm font-semibold text-accent">No agent stock found</p>
                                 <p class="mt-1 text-sm text-muted">Try changing or clearing your filters.</p>
                             </td>
