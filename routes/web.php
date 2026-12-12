@@ -109,6 +109,10 @@ Route::middleware(['auth'])->group(function () {
         ->middleware('can:inventory.view')
         ->name('inventory.index');
 
+    Route::livewire('/inventory/agent-stock', 'inventory.agent-stock')
+        ->middleware('can:inventory.view')
+        ->name('inventory.agent-stock');
+
     Route::livewire('/inventory/receive', 'inventory.receive')
         ->middleware('can:inventory.adjust')
         ->name('inventory.receive');
