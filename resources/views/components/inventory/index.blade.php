@@ -109,14 +109,14 @@ new
 <div class="space-y-6">
 
     {{-- Header --}}
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-
+    <div class="flex flex-col gap-5 rounded-2xl border border-border bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div>
-            <h1 class="text-2xl font-bold tracking-tight text-accent">
-                Inventory
-            </h1>
-
-            <p class="mt-1 text-sm text-muted">
+            <div class="mb-2 inline-flex items-center gap-2 rounded-full bg-primary-light px-3 py-1 text-xs font-semibold text-primary">
+                <span class="h-1.5 w-1.5 rounded-full bg-primary"></span>
+                Inventory management
+            </div>
+            <h1 class="text-2xl font-bold tracking-tight text-accent sm:text-3xl">Inventory</h1>
+            <p class="mt-1.5 max-w-xl text-sm leading-6 text-muted">
                 Track stock across your office, warehouses and delivery agents.
             </p>
         </div>
@@ -149,65 +149,72 @@ new
 
 
     {{-- KPI Cards --}}
-    <div class="grid grid-cols-2 gap-4 lg:grid-cols-5">
-
-        <div class="rounded-2xl border border-border bg-white p-5 shadow-sm">
-            <p class="text-sm font-medium text-muted">Total Units</p>
-            <p class="mt-2 text-2xl font-bold text-accent">
-                {{ number_format($totalUnits) }}
-            </p>
-        </div>
-
-        <div class="rounded-2xl border border-border bg-white p-5 shadow-sm">
-            <p class="text-sm font-medium text-muted">Available</p>
-            <p class="mt-2 text-2xl font-bold text-secondary">
-                {{ number_format($availableUnits) }}
-            </p>
-        </div>
-
-        <div class="rounded-2xl border border-border bg-white p-5 shadow-sm">
-            <p class="text-sm font-medium text-muted">Reserved</p>
-            <p class="mt-2 text-2xl font-bold text-primary">
-                {{ number_format($reservedUnits) }}
-            </p>
-        </div>
-
-        <div class="rounded-2xl border border-border bg-white p-5 shadow-sm">
-            <p class="text-sm font-medium text-muted">Low Stock</p>
-            <p class="mt-2 text-2xl font-bold text-warning">
-                {{ number_format($lowStockCount) }}
-            </p>
-        </div>
-
-        <div class="rounded-2xl border border-border bg-white p-5 shadow-sm">
-            <p class="text-sm font-medium text-muted">Out of Stock</p>
-            <p class="mt-2 text-2xl font-bold text-danger">
-                {{ number_format($outOfStockCount) }}
-            </p>
-        </div>
-
-        <div class="rounded-2xl border border-border bg-white p-5">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm font-medium text-muted">
-                        In Transit
-                    </p>
-
-                    <p class="mt-2 text-3xl font-bold text-accent">
-                        {{ number_format($inTransitUnits) }}
-                    </p>
-
-                    <p class="mt-1 text-xs text-muted">
-                        Units currently travelling
-                    </p>
-                </div>
-
-                <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-                    ↗
-                </div>
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+        <div class="rounded-2xl border border-border bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+            <div class="flex items-center justify-between gap-2">
+                <p class="text-xs font-semibold uppercase tracking-wide text-muted">Total Units</p>
+                <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M20 7 12 3 4 7v10l8 4 8-4V7Z M4 7l8 4 8-4M12 11v10"/></svg>
+                </span>
             </div>
+            <p class="mt-4 text-2xl font-bold tracking-tight text-accent">{{ number_format($totalUnits) }}</p>
+            <p class="mt-1 text-xs text-muted">Across all locations</p>
         </div>
 
+        <div class="rounded-2xl border border-emerald-100 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+            <div class="flex items-center justify-between gap-2">
+                <p class="text-xs font-semibold uppercase tracking-wide text-muted">Available</p>
+                <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m5 12 4 4L19 6"/></svg>
+                </span>
+            </div>
+            <p class="mt-4 text-2xl font-bold tracking-tight text-emerald-700">{{ number_format($availableUnits) }}</p>
+            <p class="mt-1 text-xs text-muted">Ready for allocation</p>
+        </div>
+
+        <div class="rounded-2xl border border-blue-100 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+            <div class="flex items-center justify-between gap-2">
+                <p class="text-xs font-semibold uppercase tracking-wide text-muted">Reserved</p>
+                <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 10V7a5 5 0 0 1 10 0v3m-11 0h12v10H6V10Z"/></svg>
+                </span>
+            </div>
+            <p class="mt-4 text-2xl font-bold tracking-tight text-blue-700">{{ number_format($reservedUnits) }}</p>
+            <p class="mt-1 text-xs text-muted">Allocated to orders</p>
+        </div>
+
+        <div class="rounded-2xl border border-amber-100 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+            <div class="flex items-center justify-between gap-2">
+                <p class="text-xs font-semibold uppercase tracking-wide text-muted">Low Stock</p>
+                <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 9v4m0 4h.01M10.3 4.8 2.9 18a1.5 1.5 0 0 0 1.3 2.2h15.6a1.5 1.5 0 0 0 1.3-2.2l-7.4-13.2a1.9 1.9 0 0 0-3.4 0Z"/></svg>
+                </span>
+            </div>
+            <p class="mt-4 text-2xl font-bold tracking-tight text-amber-700">{{ number_format($lowStockCount) }}</p>
+            <p class="mt-1 text-xs text-muted">Need replenishment</p>
+        </div>
+
+        <div class="rounded-2xl border border-red-100 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+            <div class="flex items-center justify-between gap-2">
+                <p class="text-xs font-semibold uppercase tracking-wide text-muted">Out of Stock</p>
+                <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-red-50 text-red-700">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 8l8 8M16 8l-8 8M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z"/></svg>
+                </span>
+            </div>
+            <p class="mt-4 text-2xl font-bold tracking-tight text-red-700">{{ number_format($outOfStockCount) }}</p>
+            <p class="mt-1 text-xs text-muted">No available units</p>
+        </div>
+
+        <div class="rounded-2xl border border-violet-100 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+            <div class="flex items-center justify-between gap-2">
+                <p class="text-xs font-semibold uppercase tracking-wide text-muted">In Transit</p>
+                <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-50 text-violet-700">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 12h13m-5-5 5 5-5 5m6-9h2l3 4v5h-5"/></svg>
+                </span>
+            </div>
+            <p class="mt-4 text-2xl font-bold tracking-tight text-violet-700">{{ number_format($inTransitUnits) }}</p>
+            <p class="mt-1 text-xs text-muted">Currently travelling</p>
+        </div>
     </div>
 
 
@@ -229,11 +236,11 @@ new
         </div>
 
 
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
 
             @forelse($locations as $location)
 
-            <div class="rounded-2xl border border-border bg-white p-5 shadow-sm">
+            <div class="group rounded-2xl border border-border bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-secondary/40 hover:shadow-md">
 
                 <div class="flex items-start justify-between">
 
@@ -294,7 +301,7 @@ new
     {{-- Low Stock Alerts --}}
     @if($lowStockItems->isNotEmpty())
         <div class="overflow-hidden rounded-2xl border border-amber-200 bg-white shadow-sm">
-            <div class="flex items-center justify-between border-b border-amber-100 bg-amber-50 px-5 py-4">
+            <div class="flex flex-col gap-3 border-b border-amber-100 bg-amber-50/80 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
                 <div>
                     <h2 class="font-semibold text-amber-900">Low Stock Alerts</h2>
                     <p class="mt-1 text-sm text-amber-800">Locations with available stock at or below their alert threshold.</p>
@@ -307,7 +314,7 @@ new
                         $available = $stock->available_quantity;
                         $threshold = $stock->low_stock_threshold ?? $stock->product->low_stock_threshold;
                     @endphp
-                    <div class="flex flex-col gap-2 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="flex flex-col gap-3 px-5 py-4 transition hover:bg-amber-50/40 sm:flex-row sm:items-center sm:justify-between sm:px-6">
                         <div>
                             <p class="text-sm font-semibold text-accent">{{ $stock->product->name }}</p>
                             <p class="text-xs text-muted">{{ $stock->product->sku }} · {{ $stock->location->name }}</p>
@@ -327,7 +334,7 @@ new
     {{-- Stock --}}
     <div class="overflow-hidden rounded-2xl border border-border bg-white shadow-sm">
 
-        <div class="flex flex-col gap-4 border-b border-border p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex flex-col gap-4 border-b border-border bg-white p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
 
             <div>
                 <h2 class="font-semibold text-accent">
@@ -364,7 +371,7 @@ new
 
             <table class="min-w-full divide-y divide-border">
 
-                <thead class="bg-surface">
+                <thead class="bg-slate-50/90">
 
                     <tr>
                         <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-muted">Product</th>
@@ -394,7 +401,7 @@ new
                             : 'healthy');
                             @endphp
 
-                            <tr class="hover:bg-surface/70">
+                            <tr class="transition-colors hover:bg-slate-50/80">
 
                                 <td class="px-6 py-4">
 
