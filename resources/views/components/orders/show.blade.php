@@ -704,7 +704,7 @@ default => 'bg-gray-100 text-gray-600',
         </div>
 
 
-        <div>
+        <div class="flex flex-wrap items-center gap-2 lg:justify-end">
             @php
             $status = $order->status instanceof \App\Enums\OrderStatus
             ? $order->status->value
@@ -1232,7 +1232,7 @@ default => 'bg-gray-100 text-gray-600',
             </div>
 
             {{-- Delivery Assignment --}}
-            <div class="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+            <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
                 <div class="flex items-center justify-between gap-4">
                     <div>
                         <h2 class="text-lg font-semibold text-[#1F2A2A]">
@@ -1254,7 +1254,7 @@ default => 'bg-gray-100 text-gray-600',
                 @if ($order->deliveryAgent)
                 <div class="mt-3 grid gap-3 sm:grid-cols-3">
 
-                    <div class="rounded-xl bg-gray-50 p-4">
+                    <div class="rounded-lg bg-gray-50 p-3">
                         <p class="text-xs font-medium uppercase tracking-wide text-gray-500">
                             Delivery Agent
                         </p>
@@ -1264,7 +1264,7 @@ default => 'bg-gray-100 text-gray-600',
                         </p>
                     </div>
 
-                    <div class="rounded-xl bg-gray-50 p-4">
+                    <div class="rounded-lg bg-gray-50 p-3">
                         <p class="text-xs font-medium uppercase tracking-wide text-gray-500">
                             Phone
                         </p>
@@ -1301,7 +1301,7 @@ default => 'bg-gray-100 text-gray-600',
                         {{ $order->deliveryAgent->location->state }}
                     </p>
                 </div>
-                <div class="mt-4 rounded-xl  p-4">
+                <div class="mt-3">
                     <button
                         type="button"
                         wire:click="openReassignmentModal"
@@ -1336,7 +1336,7 @@ default => 'bg-gray-100 text-gray-600',
 
                 @else
 
-                <div class="mt-5 rounded-xl bg-gray-50 p-4 text-sm text-gray-600">
+                <div class="mt-3 rounded-lg bg-gray-50 p-3 text-sm text-gray-600">
                     Order must reach
                     <span class="font-semibold text-[#1F2A2A]">PROCESSING</span>
                     before it can be assigned to a delivery agent.
