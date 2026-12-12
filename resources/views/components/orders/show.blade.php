@@ -737,7 +737,7 @@ default => 'bg-gray-100 text-gray-600',
 
             <div class="mt-2 flex flex-wrap items-center gap-2">
 
-                <h1 class="text-xl font-bold tracking-tight text-accent">
+                <h1 class="text-base font-bold tracking-tight text-accent">
                     {{ $order->order_number }}
                 </h1>
 
@@ -856,7 +856,7 @@ default => 'bg-gray-100 text-gray-600',
             <div class="grid gap-3 xl:grid-cols-[minmax(0,1.45fr)_minmax(280px,1fr)]">
                 {{-- Customer --}}
                 <div class="rounded-xl border border-border bg-white shadow-sm">
-                    <div class="border-b border-border px-3 py-2"><h2 class="text-sm font-bold text-accent">Customer Information</h2></div>
+                    <div class="border-b border-border px-3 py-2"><h2 class="text-base font-bold text-accent">Customer Information</h2></div>
                     <div class="grid gap-x-4 gap-y-2.5 p-3 sm:grid-cols-2 lg:grid-cols-3">
                         <div class="min-w-0"><p class="text-xs font-semibold uppercase tracking-wide text-muted">Name</p><p class="mt-0.5 truncate text-sm font-semibold text-accent">{{ $order->customer->name }}</p></div>
                         <div class="min-w-0"><p class="text-xs font-semibold uppercase tracking-wide text-muted">Phone</p><a href="tel:{{ $order->customer->phone }}" class="mt-0.5 block text-sm font-semibold text-primary-dark">{{ $order->customer->phone }}</a></div>
@@ -890,7 +890,7 @@ default => 'bg-gray-100 text-gray-600',
                 </div>
                 {{-- Order summary --}}
                 <div class="rounded-xl border border-border bg-white shadow-sm">
-                    <div class="border-b border-border px-3 py-2"><h2 class="text-sm font-bold text-accent">Order Summary</h2></div>
+                    <div class="border-b border-border px-3 py-2"><h2 class="text-base font-bold text-accent">Order Summary</h2></div>
                     <div class="grid gap-2 p-3 sm:grid-cols-3 xl:grid-cols-3">
                         <div class="rounded-lg bg-surface px-3 py-2"><p class="text-xs font-semibold uppercase tracking-wide text-muted">Offer</p><p class="mt-1 text-sm font-bold text-accent">{{ $order->offer_name }}</p></div>
                         <div class="rounded-lg bg-surface px-3 py-2"><p class="text-xs font-semibold uppercase tracking-wide text-muted">Payment</p><p class="mt-1 text-sm font-bold text-accent">Pay on Delivery</p><p class="text-xs text-muted">{{ ucfirst($order->payment_status) }}</p></div>
@@ -904,7 +904,7 @@ default => 'bg-gray-100 text-gray-600',
                 <section class="min-w-0 rounded-xl border border-border bg-white p-4 shadow-sm">
                     <div class="flex flex-wrap items-start justify-between gap-3">
                         <div>
-                            <h2 class="text-sm font-bold text-accent">Customer Delivery History</h2>
+                            <h2 class="text-base font-bold text-accent">Customer Delivery History</h2>
                             <p class="mt-1 text-sm text-muted">Based on all recorded orders for this customer.</p>
                         </div>
                         <span class="inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold {{ $customerHistory['badgeClass'] }}">
@@ -948,7 +948,7 @@ default => 'bg-gray-100 text-gray-600',
                 <section class="min-w-0 rounded-xl border border-border bg-white p-4 shadow-sm">
                     <div class="flex flex-wrap items-start justify-between gap-3">
                         <div>
-                            <h2 class="text-sm font-bold text-accent">Update Order Status</h2>
+                            <h2 class="text-base font-bold text-accent">Update Order Status</h2>
                             <p class="mt-1 text-sm text-muted">Change the current stage of this order.</p>
                         </div>
                         <span class="inline-flex items-center rounded-full bg-primary-light px-3 py-1.5 text-xs font-bold text-primary-dark">
@@ -1024,7 +1024,7 @@ default => 'bg-gray-100 text-gray-600',
             <div class="overflow-hidden rounded-xl border border-border bg-white shadow-sm">
 
                 <div class="border-b border-border px-4 py-3">
-                    <h2 class="text-sm font-bold text-accent">
+                    <h2 class="text-base font-bold text-accent">
                         Order Items
                     </h2>
                 </div>
@@ -1127,7 +1127,7 @@ default => 'bg-gray-100 text-gray-600',
                     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 
                         <div>
-                            <h2 class="font-bold text-accent">
+                            <h2 class="text-base font-bold text-accent">
                                 Sales Assignment
                             </h2>
 
@@ -1268,7 +1268,7 @@ default => 'bg-gray-100 text-gray-600',
             <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
                 <div class="flex items-center justify-between gap-4">
                     <div>
-                        <h2 class="text-sm font-bold text-accent">
+                        <h2 class="text-base font-bold text-accent">
                             Delivery Assignment
                         </h2>
 
@@ -1382,7 +1382,7 @@ default => 'bg-gray-100 text-gray-600',
             <div class="rounded-xl border border-border bg-white shadow-sm">
 
                 <div class="border-b border-border px-4 py-3">
-                    <h2 class="text-sm font-bold text-accent">
+                    <h2 class="text-base font-bold text-accent">
                         Marketing Attribution
                     </h2>
                 </div>
@@ -1462,7 +1462,7 @@ default => 'bg-gray-100 text-gray-600',
             <div class="rounded-xl border border-border bg-white shadow-sm">
 
                 <div class="border-b border-border px-4 py-3">
-                    <h2 class="font-bold text-accent">
+                    <h2 class="text-base font-bold text-accent">
                         Order Timeline
                     </h2>
                 </div>
@@ -1515,7 +1515,7 @@ default => 'bg-gray-100 text-gray-600',
             <div class="rounded-xl border border-border bg-white shadow-sm">
 
                 <div class="border-b border-border px-4 py-3">
-                    <h2 class="text-sm font-bold text-accent">
+                    <h2 class="text-base font-bold text-accent">
                         Order Details
                     </h2>
                 </div>
@@ -1601,7 +1601,7 @@ default => 'bg-gray-100 text-gray-600',
                     <div class="rounded-xl border border-border bg-white p-3 shadow-sm">
                         <div class="flex flex-wrap items-start justify-between gap-2">
                             <div>
-                                <h2 class="text-sm font-bold text-accent">Manual Customer Review</h2>
+                                <h2 class="text-base font-bold text-accent">Manual Customer Review</h2>
                                 <p class="mt-0.5 text-xs text-muted">Management override, independent of automatic delivery history.</p>
                             </div>
                             @if ($order->customer->review_status === 'do_not_accept')
@@ -1664,7 +1664,7 @@ default => 'bg-gray-100 text-gray-600',
     <div class="rounded-xl border border-border bg-white">
 
         <div class="border-b border-border px-4 py-3">
-            <h2 class="text-sm font-bold text-accent">
+            <h2 class="text-base font-bold text-accent">
                 Inventory Allocation
             </h2>
 
@@ -1778,7 +1778,7 @@ default => 'bg-gray-100 text-gray-600',
             class="w-full max-w-lg rounded-xl bg-white shadow-2xl"
             @click.stop>
             <div class="border-b border-gray-100 px-6 py-5">
-                <h3 class="text-lg font-semibold text-[#1F2A2A]">
+                <h3 class="text-base font-semibold text-[#1F2A2A]">
                     Assign Delivery Agent
                 </h3>
 
@@ -1882,7 +1882,7 @@ default => 'bg-gray-100 text-gray-600',
                 <div class="flex items-start justify-between gap-4">
 
                     <div>
-                        <h2 class="text-lg font-bold text-accent">
+                        <h2 class="text-base font-bold text-accent">
                             Reassign Delivery Agent
                         </h2>
 
@@ -2133,7 +2133,7 @@ default => 'bg-gray-100 text-gray-600',
                 <div class="flex items-start justify-between gap-4">
 
                     <div>
-                        <h2 class="text-lg font-bold text-accent">
+                        <h2 class="text-base font-bold text-accent">
                             Assign Sales Staff
                         </h2>
 
