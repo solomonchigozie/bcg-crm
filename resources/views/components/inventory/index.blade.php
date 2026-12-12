@@ -38,21 +38,23 @@ new
                 ->orderBy('location_id')
                 ->get();
 
+            // Location-level alerts use available stock, not physical stock.
+            // A location override takes precedence over the product default.
             $lowStockCount = InventoryStock::query()
-                ->whereHas('product', function ($query) {
-                    $query->whereColumn(
-                        'inventory_stocks.quantity',
-                        '<=',
-                        'products.low_stock_threshold'
-                    );
-                })
+                ->join('products', 'products.id', '=', 'inventory_stocks.product_id')
+                ->whereRaw(
+                    'GREATEST(inventory_stocks.quantity - inventory_stocks.reserved_quantity, 0) > 0'
+                )
+                ->whereRaw(
+                    'GREATEST(inventory_stocks.quantity - inventory_stocks.reserved_quantity, 0) <= COALESCE(inventory_stocks.low_stock_threshold, products.low_stock_threshold)'
+                )
                 ->count();
 
-            $outOfStockCount = InventoryStock::where(
-                'quantity',
-                '<=',
-                0
-            )->count();
+            $outOfStockCount = InventoryStock::query()
+                ->whereRaw(
+                    'GREATEST(quantity - reserved_quantity, 0) <= 0'
+                )
+                ->count();
 
             $heldUnits = (int) InventoryStock::sum('quantity');
 
@@ -334,10 +336,12 @@ new
 
                     @php
                     $available = $stock->available_quantity;
+                    $threshold = $stock->low_stock_threshold
+                        ?? $stock->product->low_stock_threshold;
 
-                    $status = $stock->quantity <= 0
+                    $status = $available <= 0
                         ? 'out'
-                        : ($stock->quantity <= $stock->product->low_stock_threshold
+                        : ($available <= $threshold
                             ? 'low'
                             : 'healthy');
                             @endphp
