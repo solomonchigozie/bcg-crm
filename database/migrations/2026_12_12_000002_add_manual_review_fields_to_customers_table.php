@@ -16,6 +16,7 @@ return new class extends Migration
                 ->after('review_note')
                 ->constrained('users')
                 ->nullOnDelete();
+            $table->timestamp('review_updated_at')->nullable()->after('review_updated_by');
         });
     }
 
@@ -24,7 +25,7 @@ return new class extends Migration
         Schema::table('customers', function (Blueprint $table) {
             $table->dropForeign(['review_updated_by']);
             $table->dropIndex(['review_status']);
-            $table->dropColumn(['review_status', 'review_note', 'review_updated_by']);
+            $table->dropColumn(['review_status', 'review_note', 'review_updated_by', 'review_updated_at']);
         });
     }
 };
