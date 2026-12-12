@@ -33,10 +33,10 @@
         {{-- Sidebar --}}
         <aside
             :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'"
-            class="fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-border bg-white transition-transform duration-200 ease-in-out">
+            class="fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-border bg-white transition-transform duration-200 ease-in-out">
 
             {{-- Brand --}}
-            <div class="flex h-20 items-center border-b border-border px-6">
+            <div class="flex h-16 items-center border-b border-border px-5">
 
                 <a
                     href="{{ route('dashboard') }}"
@@ -70,19 +70,19 @@
             </div>
 
             {{-- Navigation --}}
-            <nav class="flex-1 overflow-y-auto px-4 py-6">
+            <nav class="flex-1 overflow-y-auto px-3 py-4">
 
                 {{-- =========================  WORKSPACE ========================== --}}
                 @can('dashboard.view')
-                <p class="mb-3 px-3 text-[11px] font-bold uppercase tracking-wider text-muted-light">
+                <p class="mb-2 px-3 text-[11px] font-bold uppercase tracking-wider text-muted-light">
                     Workspace
                 </p>
 
-                <div class="space-y-1">
+                <div class="space-y-0.5">
 
                     <a
                         href="{{ route('dashboard') }}"
-                        class="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition
+                        class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition
                         {{ request()->routeIs('dashboard')
                             ? 'bg-primary-light text-primary'
                             : 'text-muted hover:bg-surface hover:text-accent' }}">
@@ -105,17 +105,17 @@
          SALES
     ========================== --}}
                 @if(auth()->user()->can('orders.view') || auth()->user()->can('customers.view'))
-                <p class="mb-3 mt-8 px-3 text-[11px] font-bold uppercase tracking-wider text-muted-light">
+                <p class="mb-2 mt-5 px-3 text-[11px] font-bold uppercase tracking-wider text-muted-light">
                     Sales
                 </p>
 
-                <div class="space-y-1">
+                <div class="space-y-0.5">
 
                     {{-- Orders --}}
                     @can('orders.view')
                     <a
                         href="{{ route('orders.index') }}"
-                        class="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition
+                        class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition
                     {{ request()->routeIs('orders.*')
                         ? 'bg-primary-light text-primary-dark'
                         : 'text-muted hover:bg-surface hover:text-accent' }}">
@@ -138,7 +138,7 @@
                     @can('customers.view')
                     <a
                         href="{{ route('customers.index') }}"
-                        class="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition
+                        class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition
                     {{ request()->routeIs('customers.*')
                         ? 'bg-primary-light text-primary-dark'
                         : 'text-muted hover:bg-surface hover:text-accent' }}">
@@ -166,17 +166,17 @@
          CATALOG
     ========================== --}}
                 @if(auth()->user()->can('products.view') || auth()->user()->can('offers.view'))
-                <p class="mb-3 mt-8 px-3 text-[11px] font-bold uppercase tracking-wider text-muted-light">
+                <p class="mb-2 mt-5 px-3 text-[11px] font-bold uppercase tracking-wider text-muted-light">
                     Catalog
                 </p>
 
-                <div class="space-y-1">
+                <div class="space-y-0.5">
 
                     {{-- Products --}}
                     @can('products.view')
                     <a
                         href="{{ route('products.index') }}"
-                        class="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition
+                        class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition
                     {{ request()->routeIs('products.*')
                         ? 'bg-primary-light text-primary'
                         : 'text-muted hover:bg-surface hover:text-accent' }}">
@@ -197,7 +197,7 @@
                     @can('offers.view')
                     <a
                         href="{{ route('offers.index') }}"
-                        class="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition
+                        class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition
                     {{ request()->routeIs('offers.*')
                         ? 'bg-primary-light text-primary'
                         : 'text-muted hover:bg-surface hover:text-accent' }}">
@@ -229,87 +229,41 @@
                 auth()->user()->can('orders.view') ||
                 auth()->user()->can('delivery.view')
                 )
-                <p class="mb-3 mt-8 px-3 text-[11px] font-bold uppercase tracking-wider text-muted-light">
+                <p class="mb-2 mt-5 px-3 text-[11px] font-bold uppercase tracking-wider text-muted-light">
                     Operations
                 </p>
 
-                <div class="space-y-1">
+                <div class="space-y-0.5">
 
-                    {{-- Inventory --}}
+                    {{-- Inventory menu --}}
                     @can('inventory.view')
-                    <a
-                        href="{{ route('inventory.index') }}"
-                        class="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition
-                        {{ request()->routeIs('inventory.*')
-                            ? 'bg-secondary-light text-secondary'
-                            : 'text-muted hover:bg-surface hover:text-accent' }}">
-                        <svg
-                            class="h-5 w-5 shrink-0"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24">
-                            <path
-                                stroke-linecap="round"
-                                stroke-width="1.7"
-                                d="M20 7 12 3 4 7v10l8 4 8-4V7Z" />
-                            <path
-                                stroke-linecap="round"
-                                stroke-width="1.7"
-                                d="m4 7 8 4 8-4M12 11v10" />
-                        </svg>
+                    <div x-data="{ inventoryOpen: {{ request()->routeIs('inventory.*') ? 'true' : 'false' }} }" class="space-y-0.5">
+                        <button
+                            type="button"
+                            @click="inventoryOpen = !inventoryOpen"
+                            :aria-expanded="inventoryOpen"
+                            class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition
+                            {{ request()->routeIs('inventory.*') ? 'bg-secondary-light text-secondary' : 'text-muted hover:bg-surface hover:text-accent' }}">
+                            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" d="M20 7 12 3 4 7v10l8 4 8-4V7Z M4 7l8 4 8-4M12 11v10"/>
+                            </svg>
+                            <span class="flex-1 text-left">Inventory</span>
+                            <svg class="h-4 w-4 shrink-0 transition-transform" :class="inventoryOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9 6 6 6-6"/>
+                            </svg>
+                        </button>
 
-                        <span>Inventory</span>
-                    </a>
-                    <a
-                        href="{{ route('inventory.transfers.index') }}"
-                        class="{{ request()->routeIs('inventory.transfers.*')
-                        ? 'bg-primary-light text-primary'
-                        : 'text-gray-600 hover:bg-gray-50 hover:text-accent' }}
-                        flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition">
-                        <svg
-                            class="h-5 w-5 shrink-0"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24">
-                            <path
-                                stroke-linecap="round"
-                                stroke-width="1.7"
-                                d="M20 7 12 3 4 7v10l8 4 8-4V7Z" />
-                            <path
-                                stroke-linecap="round"
-                                stroke-width="1.7"
-                                d="m4 7 8 4 8-4M12 11v10" />
-                        </svg>
-
-                        <span>Stock Transfer</span>
-                    </a>
-                    @endcan
-
-
-                    {{-- Locations --}}
-                    @can('inventory.view')
-                    <a
-                        href="{{ route('inventory.locations.index') }}"
-                        wire:navigate
-                        class="{{ request()->routeIs('inventory.locations.*')
-                        ? 'bg-primary-light text-primary'
-                        : 'text-gray-600 hover:bg-gray-50 hover:text-accent' }}
-                        flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition">
-                        <svg
-                            class="h-5 w-5"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24">
-                            <path
-                                stroke="currentColor"
-                                stroke-width="1.8"
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                d="M3 9l1-5h16l1 5M3 9v11a1 1 0 001 1h16a1 1 0 001-1V9M3 9h18M9 14h6m-7 7v-4a1 1 0 011-1h4a1 1 0 011 1v4" />
-                        </svg>
-
-                        <span>Locations</span>
-                    </a>
+                        <div x-show="inventoryOpen" x-transition class="ml-3 space-y-0.5 border-l border-border py-1 pl-3">
+                            <a href="{{ route('inventory.index') }}" wire:navigate class="flex items-center rounded-lg px-3 py-2 text-sm transition {{ request()->routeIs('inventory.index') ? 'bg-primary-light font-semibold text-primary' : 'text-muted hover:bg-surface hover:text-accent' }}">Overview</a>
+                            @can('inventory.adjust')
+                                <a href="{{ route('inventory.receive') }}" wire:navigate class="flex items-center rounded-lg px-3 py-2 text-sm transition {{ request()->routeIs('inventory.receive') ? 'bg-primary-light font-semibold text-primary' : 'text-muted hover:bg-surface hover:text-accent' }}">Receive Stock</a>
+                            @endcan
+                            <a href="{{ route('inventory.received-stock') }}" wire:navigate class="flex items-center rounded-lg px-3 py-2 text-sm transition {{ request()->routeIs('inventory.received-stock') ? 'bg-primary-light font-semibold text-primary' : 'text-muted hover:bg-surface hover:text-accent' }}">Received Stock Logs</a>
+                            <a href="{{ route('inventory.transfers.index') }}" wire:navigate class="flex items-center rounded-lg px-3 py-2 text-sm transition {{ request()->routeIs('inventory.transfers.*') ? 'bg-primary-light font-semibold text-primary' : 'text-muted hover:bg-surface hover:text-accent' }}">Stock Transfers</a>
+                            <a href="{{ route('inventory.agent-stock') }}" wire:navigate class="flex items-center rounded-lg px-3 py-2 text-sm transition {{ request()->routeIs('inventory.agent-stock') ? 'bg-primary-light font-semibold text-primary' : 'text-muted hover:bg-surface hover:text-accent' }}">Stock with Agents</a>
+                            <a href="{{ route('inventory.locations.index') }}" wire:navigate class="flex items-center rounded-lg px-3 py-2 text-sm transition {{ request()->routeIs('inventory.locations.*') ? 'bg-primary-light font-semibold text-primary' : 'text-muted hover:bg-surface hover:text-accent' }}">Locations</a>
+                        </div>
+                    </div>
                     @endcan
 
 
@@ -321,7 +275,7 @@
                         class="{{ request()->routeIs('orders.dispatch-queue')
                         ? 'bg-primary-light text-primary'
                         : 'text-muted hover:bg-surface hover:text-accent' }}
-                        flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition">
+                        flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition">
                         <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path
                                 fill="none"
@@ -343,7 +297,7 @@
                         class="{{ request()->routeIs('orders.out-for-delivery')
                         ? 'bg-primary-light text-primary'
                         : 'text-muted hover:bg-surface hover:text-accent' }}
-                        flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition">
+                        flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition">
                         <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path
                                 fill="none"
@@ -365,7 +319,7 @@
                         class="{{ request()->routeIs('orders.failed-deliveries')
                         ? 'bg-primary-light text-primary'
                         : 'text-muted hover:bg-surface hover:text-accent' }}
-                        flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition">
+                        flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition">
                         <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path
                                 fill="none"
@@ -387,7 +341,7 @@
                         class="{{ request()->routeIs('delivery-agents.*')
                         ? 'bg-primary-light text-primary'
                         : 'text-gray-600 hover:bg-gray-50 hover:text-accent' }}
-                        flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition">
+                        flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition">
                         <svg
                             class="h-5 w-5"
                             fill="none"
@@ -427,17 +381,17 @@
     ========================== --}}
                 @can('finance.view')
 
-                <p class="mb-3 mt-8 px-3 text-[11px] font-bold uppercase tracking-wider text-muted-light">
+                <p class="mb-2 mt-5 px-3 text-[11px] font-bold uppercase tracking-wider text-muted-light">
                     Finance
                 </p>
 
-                <div class="space-y-1">
+                <div class="space-y-0.5">
 
                     {{-- Overview --}}
                     <a
                         href="{{ route('finance.index') }}"
                         wire:navigate
-                        class="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition
+                        class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition
                 {{ request()->routeIs('finance.index')
                     ? 'bg-primary-light text-primary'
                     : 'text-muted hover:bg-surface hover:text-accent' }}">
@@ -462,7 +416,7 @@
                     <a
                         href="{{ route('finance.income') }}"
                         wire:navigate
-                        class="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition
+                        class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition
                     {{ request()->routeIs('finance.income')
                         ? 'bg-primary-light text-primary'
                         : 'text-muted hover:bg-surface hover:text-accent' }}">
@@ -483,7 +437,7 @@
                     <a
                         href="{{ route('finance.expenses') }}"
                         wire:navigate
-                        class="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition
+                        class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition
                     {{ request()->routeIs('finance.expenses')
                         ? 'bg-primary-light text-primary'
                         : 'text-muted hover:bg-surface hover:text-accent' }}">
@@ -504,7 +458,7 @@
                     <a
                         href="{{ route('finance.categories') }}"
                         wire:navigate
-                        class="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition
+                        class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition
                     {{ request()->routeIs('finance.categories')
                         ? 'bg-primary-light text-primary'
                         : 'text-muted hover:bg-surface hover:text-accent' }}">
@@ -534,15 +488,15 @@
     ========================== --}}
                 @can('reports.view')
 
-                <p class="mb-3 mt-8 px-3 text-[11px] font-bold uppercase tracking-wider text-muted-light">
+                <p class="mb-2 mt-5 px-3 text-[11px] font-bold uppercase tracking-wider text-muted-light">
                     Insights
                 </p>
 
-                <div class="space-y-1">
+                <div class="space-y-0.5">
 
                     <a
                         href="{{ route('reports.index') }}"
-                        class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-muted transition hover:bg-surface hover:text-accent">
+                        class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold text-muted transition hover:bg-surface hover:text-accent">
                         <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path
                                 fill="none"
@@ -567,18 +521,18 @@
                 auth()->user()->can('roles.view')
                 )
 
-                <p class="mb-3 mt-8 px-3 text-[11px] font-bold uppercase tracking-wider text-muted-light">
+                <p class="mb-2 mt-5 px-3 text-[11px] font-bold uppercase tracking-wider text-muted-light">
                     User Management
                 </p>
 
-                <div class="space-y-1">
+                <div class="space-y-0.5">
 
                     {{-- Users --}}
                     @can('users.view')
                     <a
                         href="{{ route('users.index') }}"
                         wire:navigate
-                        class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition
+                        class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition
                     {{ request()->routeIs('users.*')
                         ? 'bg-primary-light text-primary'
                         : 'text-muted hover:bg-surface hover:text-accent' }}">
@@ -604,7 +558,7 @@
                     <a
                         href="{{ route('roles.index') }}"
                         wire:navigate
-                        class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition
+                        class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition
                     {{ request()->routeIs('roles.*')
                         ? 'bg-primary-light text-primary'
                         : 'text-muted hover:bg-surface hover:text-accent' }}">
@@ -630,7 +584,7 @@
                     <a
                         href="{{ route('permissions.index') }}"
                         wire:navigate
-                        class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition
+                        class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition
                     {{ request()->routeIs('permissions.*')
                         ? 'bg-primary-light text-primary'
                         : 'text-muted hover:bg-surface hover:text-accent' }}">
@@ -656,17 +610,17 @@
                 @endif
 
                 {{-- ========================= SETTINGS========================== --}}
-                <p class="mb-3 mt-8 px-3 text-[11px] font-bold uppercase tracking-wider text-muted-light">
+                <p class="mb-2 mt-5 px-3 text-[11px] font-bold uppercase tracking-wider text-muted-light">
                     Settings
                 </p>
 
-                <div class="space-y-1">
+                <div class="space-y-0.5">
 
                     {{-- My Profile --}}
                     <a
                         href="{{ route('settings.profile') }}"
                         wire:navigate
-                        class="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition
+                        class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition
             {{ request()->routeIs('settings.profile')
                 ? 'bg-primary-light text-primary'
                 : 'text-muted hover:bg-surface hover:text-accent' }}">
@@ -714,7 +668,7 @@
                     <a
                         href="{{ route('settings.business') }}"
                         wire:navigate
-                        class="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition
+                        class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition
                         {{ request()->routeIs('settings.business')
                             ? 'bg-primary-light text-primary'
                             : 'text-muted hover:bg-surface hover:text-accent' }}">
@@ -736,7 +690,7 @@
                     @can('settings.update')
                     <a
                         href="{{ route('settings.order-notifications') }}"
-                        class="{{ request()->routeIs('settings.order-notifications') ? 'bg-primary/10 text-primary' : 'text-muted hover:bg-gray-50 hover:text-accent' }} flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition">
+                        class="{{ request()->routeIs('settings.order-notifications') ? 'bg-primary/10 text-primary' : 'text-muted hover:bg-gray-50 hover:text-accent' }} flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition">
                         <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 8l9 6 9-6M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                         </svg>
@@ -748,7 +702,7 @@
                     <a
                         href="{{ route('settings.webhooks') }}"
                         wire:navigate
-                        class="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition
+                        class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition
                         {{ request()->routeIs('settings.webhooks')
                             ? 'bg-primary-light text-primary'
                             : 'text-muted hover:bg-surface hover:text-accent' }}">
@@ -800,7 +754,7 @@
 
                     <button
                         type="submit"
-                        class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-muted transition hover:bg-red-50 hover:text-danger">
+                        class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold text-muted transition hover:bg-red-50 hover:text-danger">
                         <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path fill="none" stroke="currentColor" stroke-width="1.8"
                                 d="M15 12H3m0 0 4-4m-4 4 4 4m5-9V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-1" />
@@ -815,7 +769,7 @@
         </aside>
 
         {{-- Main --}}
-        <div class="lg:pl-72">
+        <div class="lg:pl-64">
 
             {{-- Topbar --}}
             <header class="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-border bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
