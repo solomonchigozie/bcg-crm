@@ -535,10 +535,52 @@ new
                 ->orderByDesc('id')
                 ->first(['id', 'order_number']);
 
+            // Build customer history from both current order statuses and
+            // recorded status transitions. This preserves past failed/returned
+            // outcomes even when an order is later rescheduled or reprocessed.
+            $customerHistory = DB::table('orders')
+                ->leftJoin('order_status_histories', 'order_status_histories.order_id', '=', 'orders.id')
+                ->where('orders.customer_id', $this->order->customer_id)
+                ->selectRaw('COUNT(DISTINCT orders.id) as total_orders')
+                ->selectRaw(
+                    "COUNT(DISTINCT CASE WHEN orders.status = 'delivered' OR order_status_histories.status = 'delivered' THEN orders.id END) as delivered_orders"
+                )
+                ->selectRaw(
+                    "COUNT(DISTINCT CASE WHEN orders.status IN ('failed_delivery', 'returned') OR order_status_histories.status IN ('failed_delivery', 'returned') THEN orders.id END) as failed_orders"
+                )
+                ->selectRaw(
+                    "COUNT(DISTINCT CASE WHEN orders.status = 'cancelled' OR order_status_histories.status = 'cancelled' THEN orders.id END) as cancelled_orders"
+                )
+                ->first();
+
+            $customerHistory = [
+                'total' => (int) ($customerHistory->total_orders ?? 0),
+                'delivered' => (int) ($customerHistory->delivered_orders ?? 0),
+                'failed' => (int) ($customerHistory->failed_orders ?? 0),
+                'cancelled' => (int) ($customerHistory->cancelled_orders ?? 0),
+            ];
+
+            $customerHistory['classification'] = match (true) {
+                $customerHistory['total'] <= 1 => 'New Customer',
+                $customerHistory['failed'] >= 2 || $customerHistory['cancelled'] >= 3 => 'High Risk',
+                $customerHistory['failed'] > 0 || $customerHistory['cancelled'] > 0 => 'Caution',
+                $customerHistory['delivered'] > 0 => 'Good Customer',
+                default => 'Repeat Customer',
+            };
+
+            $customerHistory['badgeClass'] = match ($customerHistory['classification']) {
+                'Good Customer' => 'border-green-200 bg-green-50 text-green-800',
+                'Caution' => 'border-amber-200 bg-amber-50 text-amber-800',
+                'High Risk' => 'border-red-200 bg-red-50 text-red-800',
+                'New Customer' => 'border-blue-200 bg-blue-50 text-blue-800',
+                default => 'border-gray-200 bg-gray-50 text-gray-700',
+            };
+
             return $this->view([
                 'statuses' => $availableStatuses,
                 'previousOrder' => $previousOrder,
                 'nextOrder' => $nextOrder,
+                'customerHistory' => $customerHistory,
             ]);
         }
         public function getAvailableDeliveryAgentsProperty()
@@ -930,8 +972,49 @@ default => 'bg-gray-100 text-gray-600',
 
             </div>
 
+            {{-- Customer delivery history --}}
+            <div class="rounded-xl border border-border bg-white p-4 shadow-sm">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="font-bold text-accent">Customer Delivery History</h2>
+                        <p class="mt-0.5 text-xs text-muted">Based on all recorded orders for this customer.</p>
+                    </div>
+                    <span class="inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold {{ $customerHistory['badgeClass'] }}">
+                        {{ $customerHistory['classification'] }}
+                    </span>
+                </div>
 
+                <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    <div class="rounded-lg bg-surface px-3 py-2">
+                        <p class="text-[11px] font-semibold uppercase tracking-wide text-muted">Total Orders</p>
+                        <p class="mt-1 text-xl font-bold text-accent">{{ number_format($customerHistory['total']) }}</p>
+                    </div>
+                    <div class="rounded-lg bg-green-50 px-3 py-2">
+                        <p class="text-[11px] font-semibold uppercase tracking-wide text-green-700">Delivered</p>
+                        <p class="mt-1 text-xl font-bold text-green-800">{{ number_format($customerHistory['delivered']) }}</p>
+                    </div>
+                    <div class="rounded-lg bg-red-50 px-3 py-2">
+                        <p class="text-[11px] font-semibold uppercase tracking-wide text-red-700">Failed / Returned</p>
+                        <p class="mt-1 text-xl font-bold text-red-800">{{ number_format($customerHistory['failed']) }}</p>
+                    </div>
+                    <div class="rounded-lg bg-amber-50 px-3 py-2">
+                        <p class="text-[11px] font-semibold uppercase tracking-wide text-amber-700">Cancelled</p>
+                        <p class="mt-1 text-xl font-bold text-amber-800">{{ number_format($customerHistory['cancelled']) }}</p>
+                    </div>
+                </div>
 
+                @if ($customerHistory['classification'] === 'High Risk')
+                    <p class="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">
+                        Review this customer's previous delivery outcomes carefully before confirming another order.
+                    </p>
+                @elseif ($customerHistory['classification'] === 'Caution')
+                    <p class="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+                        This customer has a previous failed delivery, return, or cancellation. Review the history before confirmation.
+                    </p>
+                @elseif ($customerHistory['classification'] === 'New Customer')
+                    <p class="mt-3 text-xs text-muted">This is the first recorded order for this customer.</p>
+                @endif
+            </div>
 
     <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
 
