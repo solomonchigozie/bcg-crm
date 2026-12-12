@@ -561,9 +561,9 @@ new
             ];
 
             $customerHistory['classification'] = match (true) {
-                $customerHistory['total'] <= 1 => 'New Customer',
                 $customerHistory['failed'] >= 2 || $customerHistory['cancelled'] >= 3 => 'High Risk',
                 $customerHistory['failed'] > 0 || $customerHistory['cancelled'] > 0 => 'Caution',
+                $customerHistory['total'] <= 1 => 'New Customer',
                 $customerHistory['delivered'] > 0 => 'Good Customer',
                 default => 'Repeat Customer',
             };
