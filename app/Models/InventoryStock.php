@@ -15,6 +15,7 @@ class InventoryStock extends Model
         'product_id',
         'quantity',
         'reserved_quantity',
+        'low_stock_threshold',
     ];
 
     protected function casts(): array
@@ -22,6 +23,7 @@ class InventoryStock extends Model
         return [
             'quantity' => 'integer',
             'reserved_quantity' => 'integer',
+            'low_stock_threshold' => 'integer',
         ];
     }
 
