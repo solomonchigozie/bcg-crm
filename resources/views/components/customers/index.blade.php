@@ -14,6 +14,8 @@ class extends Component
 
     public string $search = '';
 
+    public string $reviewFilter = 'all';
+
     public int $perPage = 20;
 
     public function updatedSearch(): void
@@ -22,6 +24,11 @@ class extends Component
     }
 
     public function updatedPerPage(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedReviewFilter(): void
     {
         $this->resetPage();
     }
@@ -42,6 +49,9 @@ class extends Component
                 },
             ])
             ->withSum('orders', 'total_amount')
+            ->when($this->reviewFilter === 'watchlist', fn ($query) => $query->where('review_status', 'watchlist'))
+            ->when($this->reviewFilter === 'do_not_accept', fn ($query) => $query->where('review_status', 'do_not_accept'))
+            ->when($this->reviewFilter === 'unflagged', fn ($query) => $query->whereNull('review_status'))
             ->when($this->search !== '', function ($query) {
                 $search = '%' . trim($this->search) . '%';
 
@@ -114,6 +124,16 @@ class extends Component
             </div>
 
             <select
+                wire:model.live="reviewFilter"
+                class="rounded-xl border border-border bg-white px-4 py-2.5 text-sm text-accent outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/10"
+            >
+                <option value="all">All review statuses</option>
+                <option value="watchlist">Watchlist</option>
+                <option value="do_not_accept">Do Not Accept Orders</option>
+                <option value="unflagged">No manual flag</option>
+            </select>
+
+            <select
                 wire:model.live="perPage"
                 class="rounded-xl border border-border bg-white px-4 py-2.5 text-sm text-accent outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/10"
             >
@@ -153,6 +173,10 @@ class extends Component
 
                         <th class="px-6 py-4 text-center text-xs font-semibold uppercase tracking-wider text-muted">
                             Delivered
+                        </th>
+
+                        <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-muted">
+                            Customer Review
                         </th>
 
                         <th class="px-6 py-4 text-center text-xs font-semibold uppercase tracking-wider text-muted">
@@ -260,6 +284,17 @@ class extends Component
                             </td>
 
 
+                            {{-- Customer Review --}}
+                            <td class="whitespace-nowrap px-6 py-4">
+                                @if($customer->review_status === 'do_not_accept')
+                                    <span class="inline-flex rounded-full bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700">Do Not Accept</span>
+                                @elseif($customer->review_status === 'watchlist')
+                                    <span class="inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">Watchlist</span>
+                                @else
+                                    <span class="text-sm text-muted-light">—</span>
+                                @endif
+                            </td>
+
                             {{-- Failed --}}
                             <td class="whitespace-nowrap px-6 py-4 text-center">
 
@@ -348,7 +383,7 @@ class extends Component
 
                         <tr>
 
-                            <td colspan="8" class="px-6 py-16 text-center">
+                            <td colspan="9" class="px-6 py-16 text-center">
 
                                 <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-surface">
 
