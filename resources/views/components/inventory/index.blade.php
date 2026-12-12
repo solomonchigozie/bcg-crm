@@ -51,26 +51,31 @@ new
                 )
                 ->count();
 
+            // Out-of-stock count includes every location, including delivery agents.
             $outOfStockCount = InventoryStock::query()
-                ->whereHas('location', fn ($query) => $query->where('type', '!=', 'delivery_agent'))
                 ->whereRaw(
                     'GREATEST(quantity - reserved_quantity, 0) <= 0'
                 )
                 ->count();
 
+            // Show both low-stock and out-of-stock locations in the dashboard alerts.
+            // A location threshold override takes precedence over the product default.
             $lowStockItems = InventoryStock::query()
                 ->with(['product', 'location.deliveryAgent'])
                 ->join('products', 'products.id', '=', 'inventory_stocks.product_id')
-                ->whereRaw(
-                    'GREATEST(inventory_stocks.quantity - inventory_stocks.reserved_quantity, 0) > 0'
-                )
-                ->whereRaw(
-                    'GREATEST(inventory_stocks.quantity - inventory_stocks.reserved_quantity, 0) <= COALESCE(inventory_stocks.low_stock_threshold, products.low_stock_threshold)'
-                )
+                ->where(function ($query) {
+                    $query->whereRaw(
+                        'GREATEST(inventory_stocks.quantity - inventory_stocks.reserved_quantity, 0) <= 0'
+                    )->orWhereRaw(
+                        'GREATEST(inventory_stocks.quantity - inventory_stocks.reserved_quantity, 0) <= COALESCE(inventory_stocks.low_stock_threshold, products.low_stock_threshold)'
+                    );
+                })
                 ->select('inventory_stocks.*')
                 ->orderByRaw('GREATEST(inventory_stocks.quantity - inventory_stocks.reserved_quantity, 0) asc')
-                ->limit(10)
+                ->limit(20)
                 ->get();
+
+            $stockAlertCount = $lowStockCount + $outOfStockCount;
 
             $heldUnits = (int) InventoryStock::sum('quantity');
 
@@ -100,6 +105,7 @@ new
                 'lowStockCount' => $lowStockCount,
                 'outOfStockCount' => $outOfStockCount,
                 'lowStockItems' => $lowStockItems,
+                'stockAlertCount' => $stockAlertCount,
 
                 'heldUnits' => $heldUnits,
                 'inTransitUnits' => $inTransitUnits,
@@ -229,21 +235,22 @@ new
     </div>
 
 
-    {{-- Low Stock Alerts --}}
+    {{-- Low Stock and Out of Stock Alerts --}}
     @if($lowStockItems->isNotEmpty())
         <div class="overflow-hidden rounded-2xl border border-amber-200 bg-white shadow-sm">
             <div class="flex flex-col gap-3 border-b border-amber-100 bg-amber-50/80 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
                 <div>
-                    <h2 class="font-semibold text-amber-900">Low Stock Alerts</h2>
-                    <p class="mt-1 text-sm text-amber-800">Locations with available stock at or below their alert threshold.</p>
+                    <h2 class="font-semibold text-amber-900">Low Stock &amp; Out of Stock Alerts</h2>
+                    <p class="mt-1 text-sm text-amber-800">All locations that need replenishment, including delivery agents.</p>
                 </div>
-                <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">{{ $lowStockCount }} alerts</span>
+                <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">{{ $stockAlertCount }} alerts</span>
             </div>
             <div class="divide-y divide-border">
                 @foreach($lowStockItems as $stock)
                     @php
                         $available = $stock->available_quantity;
                         $threshold = $stock->low_stock_threshold ?? $stock->product->low_stock_threshold;
+                        $isOutOfStock = $available <= 0;
                     @endphp
                     <div class="flex flex-col gap-3 px-5 py-4 transition hover:bg-amber-50/40 sm:flex-row sm:items-center sm:justify-between sm:px-6">
                         <div>
@@ -256,8 +263,13 @@ new
                             </p>
                         </div>
                         <div class="flex items-center gap-4 text-sm">
-                            <span class="text-muted">Available: <strong class="text-amber-700">{{ number_format($available) }}</strong></span>
-                            <span class="text-muted">Alert at: <strong class="text-accent">{{ number_format($threshold) }}</strong></span>
+                            <span class="text-muted">Available: <strong class="{{ $isOutOfStock ? 'text-red-700' : 'text-amber-700' }}">{{ number_format($available) }}</strong></span>
+                            @if($isOutOfStock)
+                                <span class="rounded-full bg-red-100 px-2.5 py-1 text-xs font-bold text-red-700">Out of Stock</span>
+                            @else
+                                <span class="text-muted">Threshold: <strong class="text-accent">{{ number_format($threshold) }}</strong></span>
+                                <span class="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-800">Low Stock</span>
+                            @endif
                             <a href="{{ route('inventory.adjust', ['product' => $stock->product_id, 'location' => $stock->location_id]) }}" class="font-semibold text-secondary hover:underline">Configure</a>
                         </div>
                     </div>
@@ -274,11 +286,11 @@ new
 
             <div>
                 <h2 class="font-semibold text-accent">
-                    Current Stock
+                    Stocks in Office
                 </h2>
 
                 <p class="mt-1 text-sm text-muted">
-                    Quantities are shown separately for each product at each location.
+                    Stock quantities held at your office and warehouse locations.
                 </p>
             </div>
 
