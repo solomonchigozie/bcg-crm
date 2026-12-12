@@ -503,8 +503,42 @@ new
                 ? collect($currentOrderStatus->allowedTransitions((bool) $this->order->delivery_agent_id))
                 : collect();
 
+            $visibleOrders = Order::query()
+                ->when(
+                    ! auth()->user()->can('orders.view_all'),
+                    fn ($query) => $query->where('assigned_user_id', auth()->id())
+                );
+
+            // The Orders list is newest-first. Previous moves to the next older
+            // visible order; Next moves to the next newer visible order.
+            $previousOrder = (clone $visibleOrders)
+                ->where(function ($query) {
+                    $query->where('created_at', '<', $this->order->created_at)
+                        ->orWhere(function ($sameTime) {
+                            $sameTime->where('created_at', $this->order->created_at)
+                                ->where('id', '<', $this->order->id);
+                        });
+                })
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+                ->first(['id', 'order_number']);
+
+            $nextOrder = (clone $visibleOrders)
+                ->where(function ($query) {
+                    $query->where('created_at', '>', $this->order->created_at)
+                        ->orWhere(function ($sameTime) {
+                            $sameTime->where('created_at', $this->order->created_at)
+                                ->where('id', '>', $this->order->id);
+                        });
+                })
+                ->orderBy('created_at')
+                ->orderBy('id')
+                ->first(['id', 'order_number']);
+
             return $this->view([
                 'statuses' => $availableStatuses,
+                'previousOrder' => $previousOrder,
+                'nextOrder' => $nextOrder,
             ]);
         }
         public function getAvailableDeliveryAgentsProperty()
@@ -612,10 +646,10 @@ default => 'bg-gray-100 text-gray-600',
 };
 @endphp
 
-<div class="space-y-6">
+<div class="space-y-3">
 
     {{-- Header --}}
-    <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+    <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
 
         <div>
             <div class="flex items-center gap-2 text-sm text-muted">
@@ -632,9 +666,9 @@ default => 'bg-gray-100 text-gray-600',
                 </span>
             </div>
 
-            <div class="mt-3 flex flex-wrap items-center gap-3">
+            <div class="mt-2 flex flex-wrap items-center gap-2">
 
-                <h1 class="text-2xl font-bold tracking-tight text-accent">
+                <h1 class="text-xl font-bold tracking-tight text-accent">
                     {{ $order->order_number }}
                 </h1>
 
@@ -651,7 +685,7 @@ default => 'bg-gray-100 text-gray-600',
                 id="copy-whatsapp-order-button"
                 type="button"
                 wire:click="copyWhatsAppMessage"
-                class="inline-flex items-center gap-2 rounded-xl bg-secondary px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-secondary-dark focus:outline-none focus:ring-2 focus:ring-secondary/30">
+                class="inline-flex items-center gap-2 rounded-lg bg-secondary px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-secondary-dark focus:outline-none focus:ring-2 focus:ring-secondary/30">
                 <svg
                     class="h-4 w-4"
                     fill="none"
@@ -694,7 +728,7 @@ default => 'bg-gray-100 text-gray-600',
             )
             <a href="{{ route('orders.edit', $order) }}"
                 wire:navigate
-                class="inline-flex items-center justify-center rounded-xl border border-border bg-white px-4 py-2.5 text-sm font-semibold text-accent transition hover:bg-surface">
+                class="inline-flex items-center justify-center rounded-lg border border-border bg-white px-3 py-2 text-sm font-semibold text-accent transition hover:bg-surface">
                 <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path
                         stroke-linecap="round"
@@ -706,6 +740,26 @@ default => 'bg-gray-100 text-gray-600',
             </a>
             @endif
 
+            <div class="flex flex-wrap items-center gap-2">
+                @if ($previousOrder)
+                    <a href="{{ route('orders.show', $previousOrder) }}" wire:navigate
+                        class="inline-flex items-center justify-center gap-1.5 rounded-lg border border-border bg-white px-3 py-2 text-sm font-semibold text-accent transition hover:bg-surface"
+                        title="Previous order: {{ $previousOrder->order_number }}">
+                        <span aria-hidden="true">←</span> Previous
+                    </a>
+                @else
+                    <span class="inline-flex cursor-not-allowed items-center gap-1.5 rounded-lg border border-border bg-slate-50 px-3 py-2 text-sm text-muted-light" aria-disabled="true">← Previous</span>
+                @endif
+                @if ($nextOrder)
+                    <a href="{{ route('orders.show', $nextOrder) }}" wire:navigate
+                        class="inline-flex items-center justify-center gap-1.5 rounded-lg border border-border bg-white px-3 py-2 text-sm font-semibold text-accent transition hover:bg-surface"
+                        title="Next order: {{ $nextOrder->order_number }}">
+                        Next <span aria-hidden="true">→</span>
+                    </a>
+                @else
+                    <span class="inline-flex cursor-not-allowed items-center gap-1.5 rounded-lg border border-border bg-slate-50 px-3 py-2 text-sm text-muted-light" aria-disabled="true">Next →</span>
+                @endif
+            </div>
             <a
                 href="{{ route('orders.index') }}"
                 class="inline-flex items-center justify-center rounded-xl border border-border bg-white px-4 py-2.5 text-sm font-semibold text-accent transition hover:bg-surface">
@@ -729,428 +783,16 @@ default => 'bg-gray-100 text-gray-600',
     </div>
     @endif
 
-    <div class="grid gap-6 xl:grid-cols-[1fr_360px]">
-
-        {{-- Main --}}
-        <div class="space-y-6">
-
-            {{-- Order summary --}}
-            <div class="rounded-2xl border border-border bg-white shadow-sm">
-
-                <div class="border-b border-border px-5 py-4">
-                    <h2 class="font-bold text-accent">
-                        Order Summary
-                    </h2>
-                </div>
-
-                <div class="grid gap-4 p-5 sm:grid-cols-3">
-
-                    <div class="rounded-xl bg-surface p-4">
-                        <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                            Offer
-                        </p>
-
-                        <p class="mt-2 font-bold text-accent">
-                            {{ $order->offer_name }}
-                        </p>
-                    </div>
-
-                    <div class="rounded-xl bg-surface p-4">
-                        <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                            Payment
-                        </p>
-
-                        <p class="mt-2 font-bold text-accent">
-                            Pay on Delivery
-                        </p>
-
-                        <p class="mt-1 text-xs text-muted">
-                            {{ ucfirst($order->payment_status) }}
-                        </p>
-                    </div>
-
-                    <div class="rounded-xl bg-primary-light p-4">
-                        <p class="text-xs font-semibold uppercase tracking-wide text-primary-dark">
-                            Order Total
-                        </p>
-
-                        <p class="mt-2 text-xl font-bold text-primary-dark">
-                            ₦{{ number_format((float) $order->total_amount, 2) }}
-                        </p>
-                    </div>
-
-                </div>
-
-            </div>
-
-            {{-- Items --}}
-            <div class="overflow-hidden rounded-2xl border border-border bg-white shadow-sm">
-
-                <div class="border-b border-border px-5 py-4">
-                    <h2 class="font-bold text-accent">
-                        Order Items
-                    </h2>
-                </div>
-
-                <div class="divide-y divide-border">
-
-                    @foreach ($order->items as $item)
-
-                    <div class="flex items-center gap-4 px-5 py-4">
-
-                        <div class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface">
-
-                            @if ($item->product?->image)
-                            <img
-                                src="{{ Storage::url($item->product->image) }}"
-                                alt="{{ $item->product_name }}"
-                                class="h-full w-full object-cover">
-                            @else
-                            <svg
-                                class="h-6 w-6 text-muted-light"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="1.7">
-                                <path d="M20 7H4" />
-                                <path d="M6 7V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2" />
-                                <path d="M5 7h14l-1 13H6L5 7Z" />
-                            </svg>
-                            @endif
-
-                        </div>
-
-                        <div class="min-w-0 flex-1">
-
-                            <div class="flex flex-wrap items-center gap-2">
-
-                                <p class="font-semibold text-accent">
-                                    {{ $item->product_name }}
-                                </p>
-
-                                @if ($item->isGift())
-                                <span class="rounded-full bg-secondary-light px-2 py-0.5 text-[11px] font-bold text-secondary-dark">
-                                    FREE GIFT
-                                </span>
-                                @else
-                                <span class="rounded-full bg-primary-light px-2 py-0.5 text-[11px] font-bold text-primary-dark">
-                                    PAID
-                                </span>
-                                @endif
-
-                            </div>
-
-                            <p class="mt-1 text-xs text-muted">
-                                SKU: {{ $item->sku ?: '—' }}
-                                · Qty: {{ $item->quantity }}
-                            </p>
-
-                        </div>
-
-                        <div class="text-right">
-
-                            @if ($item->isGift())
-                            <p class="font-bold text-secondary-dark">
-                                FREE
-                            </p>
-                            @else
-                            <p class="font-bold text-accent">
-                                ₦{{ number_format((float) $item->total_price, 2) }}
-                            </p>
-                            @endif
-
-                        </div>
-
-                    </div>
-
-                    @endforeach
-
-                </div>
-
-                <div class="border-t border-border bg-surface px-5 py-4">
-
-                    <div class="flex items-center justify-between">
-                        <span class="text-sm text-muted">
-                            Order Total
-                        </span>
-
-                        <span class="text-lg font-bold text-accent">
-                            ₦{{ number_format((float) $order->total_amount, 2) }}
-                        </span>
-                    </div>
-
-                </div>
-
-            </div>
-
-            {{-- Sales Assignment --}}
-            <div class="rounded-2xl border border-border bg-white shadow-sm">
-
-                <div class="border-b border-border px-5 py-4">
-                    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-
-                        <div>
-                            <h2 class="font-bold text-accent">
-                                Sales Assignment
-                            </h2>
-
-                            <p class="mt-1 text-sm text-muted">
-                                Assign this order to the staff member responsible for processing it.
-                            </p>
-                        </div>
-
-                        @if ($order->assignedTo)
-                        <span class="inline-flex w-fit rounded-full bg-secondary-light px-3 py-1 text-xs font-bold text-secondary-dark">
-                            Assigned
-                        </span>
-                        @else
-                        <span class="inline-flex w-fit rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700">
-                            Unassigned
-                        </span>
-                        @endif
-
-                    </div>
-                </div>
-
-                <div class="p-5">
-
-                    @if ($order->assignedTo)
-
-                    <div class="grid gap-4 sm:grid-cols-3">
-
-                        {{-- Assigned User --}}
-                        <div class="rounded-xl bg-surface p-4">
-                            <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                                Assigned To
-                            </p>
-
-                            <p class="mt-2 font-bold text-accent">
-                                {{ $order->assignedTo->name }}
-                            </p>
-
-                            @if ($order->assignedTo->email)
-                            <p class="mt-1 text-xs text-muted">
-                                {{ $order->assignedTo->email }}
-                            </p>
-                            @endif
-                        </div>
-
-                        {{-- Assigned At --}}
-                        <div class="rounded-xl bg-surface p-4">
-                            <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                                Assigned At
-                            </p>
-
-                            <p class="mt-2 font-semibold text-accent">
-                                {{ $order->sales_assigned_at?->format('d M Y, h:i A') ?: '—' }}
-                            </p>
-                        </div>
-
-                        {{-- Assigned By --}}
-                        <div class="rounded-xl bg-surface p-4">
-                            <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                                Assigned By
-                            </p>
-
-                            <p class="mt-2 font-semibold text-accent">
-                                {{ $order->salesAssignedBy?->name ?: 'Automatic Assignment' }}
-                            </p>
-                        </div>
-
-                    </div>
-
-                    @can('orders.assign')
-                    <div class="mt-4 flex justify-end">
-                        <button
-                            type="button"
-                            wire:click="openSalesAssignmentModal"
-                            class="inline-flex items-center gap-2 rounded-xl border border-border bg-white px-4 py-2.5 text-sm font-semibold text-accent transition hover:bg-surface focus:outline-none focus:ring-2 focus:ring-primary/20">
-
-                            <svg
-                                class="h-4 w-4"
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24">
-                                <path
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    stroke-width="2"
-                                    d="M8 7h12M8 7l4-4m-4 4l4 4M16 17H4m12 0l-4-4m4 4l-4 4" />
-                            </svg>
-
-                            Reassign
-                        </button>
-                    </div>
-                    @endcan
-
-                    @else
-
-                    <div class="flex flex-col gap-4 rounded-xl border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between">
-
-                        <div>
-                            <p class="font-semibold text-amber-800">
-                                No sales staff assigned
-                            </p>
-
-                            <p class="mt-1 text-sm text-amber-700">
-                                This order is currently waiting to be assigned to a staff member.
-                            </p>
-                        </div>
-
-                        @can('orders.assign')
-                        <button
-                            type="button"
-                            wire:click="openSalesAssignmentModal"
-                            class="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white transition hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary/20">
-
-                            <svg
-                                class="h-4 w-4"
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24">
-                                <path
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                    stroke-width="2"
-                                    d="M12 4v16m8-8H4" />
-                            </svg>
-
-                            Assign Sales Staff
-                        </button>
-                        @endcan
-
-                    </div>
-
-                    @endif
-
-                </div>
-
-            </div>
-
-            {{-- Delivery Assignment --}}
-            <div class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-                <div class="flex items-center justify-between gap-4">
-                    <div>
-                        <h2 class="text-lg font-semibold text-[#1F2A2A]">
-                            Delivery Assignment
-                        </h2>
-
-                        <p class="mt-1 text-sm text-gray-500">
-                            Assign this order to a delivery agent and hand over the prepared stock.
-                        </p>
-                    </div>
-
-                    @if ($order->deliveryAgent)
-                    <span class="rounded-full bg-[#0E7C7B]/10 px-3 py-1 text-xs font-semibold text-[#0E7C7B]">
-                        Assigned
-                    </span>
-                    @endif
-                </div>
-
-                @if ($order->deliveryAgent)
-                <div class="mt-5 grid gap-4 sm:grid-cols-3">
-
-                    <div class="rounded-xl bg-gray-50 p-4">
-                        <p class="text-xs font-medium uppercase tracking-wide text-gray-500">
-                            Delivery Agent
-                        </p>
-
-                        <p class="mt-1 font-semibold text-[#1F2A2A]">
-                            {{ $order->deliveryAgent->name }}
-                        </p>
-                    </div>
-
-                    <div class="rounded-xl bg-gray-50 p-4">
-                        <p class="text-xs font-medium uppercase tracking-wide text-gray-500">
-                            Phone
-                        </p>
-
-                        <p class="mt-1 font-semibold text-[#1F2A2A]">
-                            {{ $order->deliveryAgent->phone }}
-                        </p>
-                    </div>
-
-                    <div class="rounded-xl bg-gray-50 p-4">
-                        <p class="text-xs font-medium uppercase tracking-wide text-gray-500">
-                            Assigned At
-                        </p>
-
-                        <p class="mt-1 font-semibold text-[#1F2A2A]">
-                            {{ $order->assigned_at?->format('d M Y, h:i A') }}
-                        </p>
-                    </div>
-
-                </div>
-
-                @if ($order->deliveryAgent->location)
-                <div class="mt-4 rounded-xl border border-[#0E7C7B]/20 bg-[#0E7C7B]/5 p-4">
-                    <p class="text-xs font-medium uppercase tracking-wide text-[#0E7C7B]">
-                        Agent Inventory Location
-                    </p>
-
-                    <p class="mt-1 font-semibold text-[#1F2A2A]">
-                        {{ $order->deliveryAgent->location->name }}
-                    </p>
-
-                    <p class="mt-1 text-sm text-gray-600">
-                        {{ $order->deliveryAgent->location->city }},
-                        {{ $order->deliveryAgent->location->state }}
-                    </p>
-                </div>
-                <div class="mt-4 rounded-xl  p-4">
-                    <button
-                        type="button"
-                        wire:click="openReassignmentModal"
-                        class="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-accent hover:bg-gray-50">
-                        <svg
-                            class="h-4 w-4"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24">
-                            <path
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                stroke-width="2"
-                                d="M8 7h12M8 7l4-4m-4 4l4 4M16 17H4m12 0l-4-4m4 4l-4 4" />
-                        </svg>
-
-                        Reassign Agent
-                    </button>
-                </div>
-                @endif
-
-                @elseif ($status === \App\Enums\OrderStatus::PROCESSING->value)
-
-                <div class="mt-5">
-                    <button
-                        type="button"
-                        wire:click="$set('showAssignmentModal', true)"
-                        class="inline-flex items-center rounded-xl bg-[#FF7A3D] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#e9682f]">
-                        Assign Delivery Agent
-                    </button>
-                </div>
-
-                @else
-
-                <div class="mt-5 rounded-xl bg-gray-50 p-4 text-sm text-gray-600">
-                    Order must reach
-                    <span class="font-semibold text-[#1F2A2A]">PROCESSING</span>
-                    before it can be assigned to a delivery agent.
-                </div>
-
-                @endif
-            </div>
-
             {{-- Customer --}}
-            <div class="rounded-2xl border border-border bg-white shadow-sm">
+            <div class="rounded-xl border border-border bg-white shadow-sm">
 
-                <div class="border-b border-border px-5 py-4">
+                <div class="border-b border-border px-4 py-3">
                     <h2 class="font-bold text-accent">
                         Customer Information
                     </h2>
                 </div>
 
-                <div class="grid gap-5 p-5 sm:grid-cols-2">
+                <div class="grid gap-3 p-4 sm:grid-cols-3">
 
                     <div>
                         <p class="text-xs font-semibold uppercase tracking-wide text-muted">
@@ -1290,16 +932,429 @@ default => 'bg-gray-100 text-gray-600',
 
 
 
-            {{-- Attribution --}}
-            <div class="rounded-2xl border border-border bg-white shadow-sm">
 
-                <div class="border-b border-border px-5 py-4">
+    <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+
+        {{-- Main --}}
+        <div class="space-y-3">
+
+            {{-- Order summary --}}
+            <div class="rounded-xl border border-border bg-white shadow-sm">
+
+                <div class="border-b border-border px-4 py-3">
+                    <h2 class="font-bold text-accent">
+                        Order Summary
+                    </h2>
+                </div>
+
+                <div class="grid gap-3 p-3 sm:grid-cols-3">
+
+                    <div class="rounded-lg bg-surface p-3">
+                        <p class="text-xs font-semibold uppercase tracking-wide text-muted">
+                            Offer
+                        </p>
+
+                        <p class="mt-2 font-bold text-accent">
+                            {{ $order->offer_name }}
+                        </p>
+                    </div>
+
+                    <div class="rounded-lg bg-surface p-3">
+                        <p class="text-xs font-semibold uppercase tracking-wide text-muted">
+                            Payment
+                        </p>
+
+                        <p class="mt-2 font-bold text-accent">
+                            Pay on Delivery
+                        </p>
+
+                        <p class="mt-1 text-xs text-muted">
+                            {{ ucfirst($order->payment_status) }}
+                        </p>
+                    </div>
+
+                    <div class="rounded-lg bg-primary-light p-3">
+                        <p class="text-xs font-semibold uppercase tracking-wide text-primary-dark">
+                            Order Total
+                        </p>
+
+                        <p class="mt-2 text-xl font-bold text-primary-dark">
+                            ₦{{ number_format((float) $order->total_amount, 2) }}
+                        </p>
+                    </div>
+
+                </div>
+
+            </div>
+
+            {{-- Items --}}
+            <div class="overflow-hidden rounded-xl border border-border bg-white shadow-sm">
+
+                <div class="border-b border-border px-4 py-3">
+                    <h2 class="font-bold text-accent">
+                        Order Items
+                    </h2>
+                </div>
+
+                <div class="divide-y divide-border">
+
+                    @foreach ($order->items as $item)
+
+                    <div class="flex items-center gap-3 px-4 py-3">
+
+                        <div class="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface">
+
+                            @if ($item->product?->image)
+                            <img
+                                src="{{ Storage::url($item->product->image) }}"
+                                alt="{{ $item->product_name }}"
+                                class="h-full w-full object-cover">
+                            @else
+                            <svg
+                                class="h-6 w-6 text-muted-light"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.7">
+                                <path d="M20 7H4" />
+                                <path d="M6 7V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2" />
+                                <path d="M5 7h14l-1 13H6L5 7Z" />
+                            </svg>
+                            @endif
+
+                        </div>
+
+                        <div class="min-w-0 flex-1">
+
+                            <div class="flex flex-wrap items-center gap-2">
+
+                                <p class="font-semibold text-accent">
+                                    {{ $item->product_name }}
+                                </p>
+
+                                @if ($item->isGift())
+                                <span class="rounded-full bg-secondary-light px-2 py-0.5 text-[11px] font-bold text-secondary-dark">
+                                    FREE GIFT
+                                </span>
+                                @else
+                                <span class="rounded-full bg-primary-light px-2 py-0.5 text-[11px] font-bold text-primary-dark">
+                                    PAID
+                                </span>
+                                @endif
+
+                            </div>
+
+                            <p class="mt-1 text-xs text-muted">
+                                SKU: {{ $item->sku ?: '—' }}
+                                · Qty: {{ $item->quantity }}
+                            </p>
+
+                        </div>
+
+                        <div class="text-right">
+
+                            @if ($item->isGift())
+                            <p class="font-bold text-secondary-dark">
+                                FREE
+                            </p>
+                            @else
+                            <p class="font-bold text-accent">
+                                ₦{{ number_format((float) $item->total_price, 2) }}
+                            </p>
+                            @endif
+
+                        </div>
+
+                    </div>
+
+                    @endforeach
+
+                </div>
+
+                <div class="border-t border-border bg-surface px-4 py-3">
+
+                    <div class="flex items-center justify-between">
+                        <span class="text-sm text-muted">
+                            Order Total
+                        </span>
+
+                        <span class="text-lg font-bold text-accent">
+                            ₦{{ number_format((float) $order->total_amount, 2) }}
+                        </span>
+                    </div>
+
+                </div>
+
+            </div>
+
+            {{-- Sales Assignment --}}
+            <div class="rounded-xl border border-border bg-white shadow-sm">
+
+                <div class="border-b border-border px-4 py-3">
+                    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+
+                        <div>
+                            <h2 class="font-bold text-accent">
+                                Sales Assignment
+                            </h2>
+
+                            <p class="mt-1 text-sm text-muted">
+                                Assign this order to the staff member responsible for processing it.
+                            </p>
+                        </div>
+
+                        @if ($order->assignedTo)
+                        <span class="inline-flex w-fit rounded-full bg-secondary-light px-3 py-1 text-xs font-bold text-secondary-dark">
+                            Assigned
+                        </span>
+                        @else
+                        <span class="inline-flex w-fit rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700">
+                            Unassigned
+                        </span>
+                        @endif
+
+                    </div>
+                </div>
+
+                <div class="p-4">
+
+                    @if ($order->assignedTo)
+
+                    <div class="grid gap-4 sm:grid-cols-3">
+
+                        {{-- Assigned User --}}
+                        <div class="rounded-lg bg-surface p-3">
+                            <p class="text-xs font-semibold uppercase tracking-wide text-muted">
+                                Assigned To
+                            </p>
+
+                            <p class="mt-2 font-bold text-accent">
+                                {{ $order->assignedTo->name }}
+                            </p>
+
+                            @if ($order->assignedTo->email)
+                            <p class="mt-1 text-xs text-muted">
+                                {{ $order->assignedTo->email }}
+                            </p>
+                            @endif
+                        </div>
+
+                        {{-- Assigned At --}}
+                        <div class="rounded-lg bg-surface p-3">
+                            <p class="text-xs font-semibold uppercase tracking-wide text-muted">
+                                Assigned At
+                            </p>
+
+                            <p class="mt-2 font-semibold text-accent">
+                                {{ $order->sales_assigned_at?->format('d M Y, h:i A') ?: '—' }}
+                            </p>
+                        </div>
+
+                        {{-- Assigned By --}}
+                        <div class="rounded-lg bg-surface p-3">
+                            <p class="text-xs font-semibold uppercase tracking-wide text-muted">
+                                Assigned By
+                            </p>
+
+                            <p class="mt-2 font-semibold text-accent">
+                                {{ $order->salesAssignedBy?->name ?: 'Automatic Assignment' }}
+                            </p>
+                        </div>
+
+                    </div>
+
+                    @can('orders.assign')
+                    <div class="mt-4 flex justify-end">
+                        <button
+                            type="button"
+                            wire:click="openSalesAssignmentModal"
+                            class="inline-flex items-center gap-2 rounded-xl border border-border bg-white px-4 py-2.5 text-sm font-semibold text-accent transition hover:bg-surface focus:outline-none focus:ring-2 focus:ring-primary/20">
+
+                            <svg
+                                class="h-4 w-4"
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24">
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="2"
+                                    d="M8 7h12M8 7l4-4m-4 4l4 4M16 17H4m12 0l-4-4m4 4l-4 4" />
+                            </svg>
+
+                            Reassign
+                        </button>
+                    </div>
+                    @endcan
+
+                    @else
+
+                    <div class="flex flex-col gap-4 rounded-xl border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+
+                        <div>
+                            <p class="font-semibold text-amber-800">
+                                No sales staff assigned
+                            </p>
+
+                            <p class="mt-1 text-sm text-amber-700">
+                                This order is currently waiting to be assigned to a staff member.
+                            </p>
+                        </div>
+
+                        @can('orders.assign')
+                        <button
+                            type="button"
+                            wire:click="openSalesAssignmentModal"
+                            class="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white transition hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary/20">
+
+                            <svg
+                                class="h-4 w-4"
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24">
+                                <path
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    stroke-width="2"
+                                    d="M12 4v16m8-8H4" />
+                            </svg>
+
+                            Assign Sales Staff
+                        </button>
+                        @endcan
+
+                    </div>
+
+                    @endif
+
+                </div>
+
+            </div>
+
+            {{-- Delivery Assignment --}}
+            <div class="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+                <div class="flex items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-lg font-semibold text-[#1F2A2A]">
+                            Delivery Assignment
+                        </h2>
+
+                        <p class="mt-1 text-sm text-gray-500">
+                            Assign this order to a delivery agent and hand over the prepared stock.
+                        </p>
+                    </div>
+
+                    @if ($order->deliveryAgent)
+                    <span class="rounded-full bg-[#0E7C7B]/10 px-3 py-1 text-xs font-semibold text-[#0E7C7B]">
+                        Assigned
+                    </span>
+                    @endif
+                </div>
+
+                @if ($order->deliveryAgent)
+                <div class="mt-3 grid gap-3 sm:grid-cols-3">
+
+                    <div class="rounded-xl bg-gray-50 p-4">
+                        <p class="text-xs font-medium uppercase tracking-wide text-gray-500">
+                            Delivery Agent
+                        </p>
+
+                        <p class="mt-1 font-semibold text-[#1F2A2A]">
+                            {{ $order->deliveryAgent->name }}
+                        </p>
+                    </div>
+
+                    <div class="rounded-xl bg-gray-50 p-4">
+                        <p class="text-xs font-medium uppercase tracking-wide text-gray-500">
+                            Phone
+                        </p>
+
+                        <p class="mt-1 font-semibold text-[#1F2A2A]">
+                            {{ $order->deliveryAgent->phone }}
+                        </p>
+                    </div>
+
+                    <div class="rounded-xl bg-gray-50 p-4">
+                        <p class="text-xs font-medium uppercase tracking-wide text-gray-500">
+                            Assigned At
+                        </p>
+
+                        <p class="mt-1 font-semibold text-[#1F2A2A]">
+                            {{ $order->assigned_at?->format('d M Y, h:i A') }}
+                        </p>
+                    </div>
+
+                </div>
+
+                @if ($order->deliveryAgent->location)
+                <div class="mt-3 rounded-lg border border-[#0E7C7B]/20 bg-[#0E7C7B]/5 p-3">
+                    <p class="text-xs font-medium uppercase tracking-wide text-[#0E7C7B]">
+                        Agent Inventory Location
+                    </p>
+
+                    <p class="mt-1 font-semibold text-[#1F2A2A]">
+                        {{ $order->deliveryAgent->location->name }}
+                    </p>
+
+                    <p class="mt-1 text-sm text-gray-600">
+                        {{ $order->deliveryAgent->location->city }},
+                        {{ $order->deliveryAgent->location->state }}
+                    </p>
+                </div>
+                <div class="mt-4 rounded-xl  p-4">
+                    <button
+                        type="button"
+                        wire:click="openReassignmentModal"
+                        class="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-accent hover:bg-gray-50">
+                        <svg
+                            class="h-4 w-4"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24">
+                            <path
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                stroke-width="2"
+                                d="M8 7h12M8 7l4-4m-4 4l4 4M16 17H4m12 0l-4-4m4 4l-4 4" />
+                        </svg>
+
+                        Reassign Agent
+                    </button>
+                </div>
+                @endif
+
+                @elseif ($status === \App\Enums\OrderStatus::PROCESSING->value)
+
+                <div class="mt-5">
+                    <button
+                        type="button"
+                        wire:click="$set('showAssignmentModal', true)"
+                        class="inline-flex items-center rounded-xl bg-[#FF7A3D] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#e9682f]">
+                        Assign Delivery Agent
+                    </button>
+                </div>
+
+                @else
+
+                <div class="mt-5 rounded-xl bg-gray-50 p-4 text-sm text-gray-600">
+                    Order must reach
+                    <span class="font-semibold text-[#1F2A2A]">PROCESSING</span>
+                    before it can be assigned to a delivery agent.
+                </div>
+
+                @endif
+            </div>
+
+            {{-- Attribution --}}
+            <div class="rounded-xl border border-border bg-white shadow-sm">
+
+                <div class="border-b border-border px-4 py-3">
                     <h2 class="font-bold text-accent">
                         Marketing Attribution
                     </h2>
                 </div>
 
-                <div class="grid gap-5 p-5 sm:grid-cols-2 lg:grid-cols-3">
+                <div class="grid gap-3 p-4 sm:grid-cols-3 lg:grid-cols-3">
 
                     <div>
                         <p class="text-xs font-semibold uppercase tracking-wide text-muted">
@@ -1368,18 +1423,18 @@ default => 'bg-gray-100 text-gray-600',
         </div>
 
         {{-- Sidebar --}}
-        <div class="space-y-6">
+        <div class="space-y-3">
 
             {{-- Status control --}}
-            <div class="rounded-2xl border border-border bg-white shadow-sm">
+            <div class="rounded-xl border border-border bg-white shadow-sm">
 
-                <div class="border-b border-border px-5 py-4">
+                <div class="border-b border-border px-4 py-3">
                     <h2 class="font-bold text-accent">
                         Update Order
                     </h2>
                 </div>
 
-                <div class="space-y-4 p-5">
+                <div class="space-y-3 p-4">
 
                     <div>
                         <label class="mb-1.5 block text-sm font-semibold text-accent">
@@ -1466,24 +1521,24 @@ default => 'bg-gray-100 text-gray-600',
             </div>
 
             {{-- Timeline --}}
-            <div class="rounded-2xl border border-border bg-white shadow-sm">
+            <div class="rounded-xl border border-border bg-white shadow-sm">
 
-                <div class="border-b border-border px-5 py-4">
+                <div class="border-b border-border px-4 py-3">
                     <h2 class="font-bold text-accent">
                         Order Timeline
                     </h2>
                 </div>
 
-                <div class="p-5">
+                <div class="p-4">
 
                     <div class="space-y-0">
 
                         @foreach ($order->statusHistory->sortByDesc('created_at') as $history)
 
-                        <div class="relative flex gap-3 pb-6 last:pb-0">
+                        <div class="relative flex gap-3 pb-4 last:pb-0">
 
                             @if (! $loop->last)
-                            <div class="absolute left-[7px] top-5 h-full w-px bg-border"></div>
+                            <div class="absolute left-[7px] top-4 h-full w-px bg-border"></div>
                             @endif
 
                             <div class="relative z-10 mt-1 h-4 w-4 shrink-0 rounded-full border-2 border-primary bg-white"></div>
@@ -1519,9 +1574,9 @@ default => 'bg-gray-100 text-gray-600',
             </div>
 
             {{-- Order metadata --}}
-            <div class="rounded-2xl border border-border bg-white shadow-sm">
+            <div class="rounded-xl border border-border bg-white shadow-sm">
 
-                <div class="border-b border-border px-5 py-4">
+                <div class="border-b border-border px-4 py-3">
                     <h2 class="font-bold text-accent">
                         Order Details
                     </h2>
@@ -1529,21 +1584,21 @@ default => 'bg-gray-100 text-gray-600',
 
                 <div class="divide-y divide-border">
 
-                    <div class="flex items-center justify-between px-5 py-3">
+                    <div class="flex items-center justify-between px-4 py-2.5">
                         <span class="text-sm text-muted">Order ID</span>
                         <span class="text-sm font-semibold text-accent">
                             #{{ $order->id }}
                         </span>
                     </div>
 
-                    <div class="flex items-center justify-between px-5 py-3">
+                    <div class="flex items-center justify-between px-4 py-2.5">
                         <span class="text-sm text-muted">Payment</span>
                         <span class="text-sm font-semibold text-accent">
                             Pay on Delivery
                         </span>
                     </div>
 
-                    <div class="px-5 py-4">
+                    <div class="px-4 py-3">
                         <div class="flex items-center justify-between gap-3">
                             <span class="text-sm text-muted">Delivery Fee</span>
                             <span class="text-sm font-semibold text-accent">
@@ -1587,7 +1642,7 @@ default => 'bg-gray-100 text-gray-600',
                         @endif
                     </div>
 
-                    <div class="flex items-center justify-between px-5 py-3">
+                    <div class="flex items-center justify-between px-4 py-2.5">
                         <span class="text-sm text-muted">Created</span>
                         <span class="text-sm font-semibold text-accent">
                             {{ $order->created_at->format('d M Y') }}
@@ -1603,9 +1658,9 @@ default => 'bg-gray-100 text-gray-600',
     </div>
 
     {{-- Inventory --}}
-    <div class="rounded-2xl border border-border bg-white">
+    <div class="rounded-xl border border-border bg-white">
 
-        <div class="border-b border-border px-5 py-4">
+        <div class="border-b border-border px-4 py-3">
             <h2 class="font-semibold text-accent">
                 Inventory Allocation
             </h2>
@@ -1621,31 +1676,31 @@ default => 'bg-gray-100 text-gray-600',
 
                 <thead class="bg-surface text-left">
                     <tr>
-                        <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-muted">
+                        <th class="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-muted">
                             Product
                         </th>
 
-                        <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-muted">
+                        <th class="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-muted">
                             Location
                         </th>
 
-                        <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-muted">
+                        <th class="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-muted">
                             Allocated
                         </th>
 
-                        <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-muted">
+                        <th class="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-muted">
                             Reserved
                         </th>
 
-                        <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-muted">
+                        <th class="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-muted">
                             Consumed
                         </th>
 
-                        <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-muted">
+                        <th class="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-muted">
                             Released
                         </th>
 
-                        <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-muted">
+                        <th class="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-muted">
                             Returned
                         </th>
                     </tr>
@@ -1657,7 +1712,7 @@ default => 'bg-gray-100 text-gray-600',
 
                     <tr>
 
-                        <td class="px-5 py-4">
+                        <td class="px-4 py-3">
                             <div class="font-medium text-accent">
                                 {{ $allocation->product->name }}
                             </div>
@@ -1667,27 +1722,27 @@ default => 'bg-gray-100 text-gray-600',
                             </div>
                         </td>
 
-                        <td class="px-5 py-4 text-sm text-accent">
+                        <td class="px-4 py-3 text-sm text-accent">
                             {{ $allocation->location->name }}
                         </td>
 
-                        <td class="px-5 py-4 text-sm font-semibold text-accent">
+                        <td class="px-4 py-3 text-sm font-semibold text-accent">
                             {{ number_format($allocation->quantity) }}
                         </td>
 
-                        <td class="px-5 py-4 text-sm text-blue-700">
+                        <td class="px-4 py-3 text-sm text-blue-700">
                             {{ number_format($allocation->reserved_quantity) }}
                         </td>
 
-                        <td class="px-5 py-4 text-sm text-green-700">
+                        <td class="px-4 py-3 text-sm text-green-700">
                             {{ number_format($allocation->consumed_quantity) }}
                         </td>
 
-                        <td class="px-5 py-4 text-sm text-orange-700">
+                        <td class="px-4 py-3 text-sm text-orange-700">
                             {{ number_format($allocation->released_quantity) }}
                         </td>
 
-                        <td class="px-5 py-4 text-sm text-purple-700">
+                        <td class="px-4 py-3 text-sm text-purple-700">
                             {{ number_format($allocation->returned_quantity) }}
                         </td>
 
@@ -1717,7 +1772,7 @@ default => 'bg-gray-100 text-gray-600',
         class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
         wire:keydown.escape="$set('showAssignmentModal', false)">
         <div
-            class="w-full max-w-lg rounded-2xl bg-white shadow-2xl"
+            class="w-full max-w-lg rounded-xl bg-white shadow-2xl"
             @click.stop>
             <div class="border-b border-gray-100 px-6 py-5">
                 <h3 class="text-lg font-semibold text-[#1F2A2A]">
@@ -1779,7 +1834,7 @@ default => 'bg-gray-100 text-gray-600',
                 <button
                     type="button"
                     wire:click="$set('showAssignmentModal', false)"
-                    class="rounded-xl border border-gray-300 px-5 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50">
+                    class="rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50">
                     Cancel
                 </button>
 
@@ -1787,7 +1842,7 @@ default => 'bg-gray-100 text-gray-600',
                     type="button"
                     wire:click="assignDeliveryAgent"
                     wire:loading.attr="disabled"
-                    class="rounded-xl bg-[#FF7A3D] px-5 py-3 text-sm font-semibold text-white hover:bg-[#e9682f] disabled:opacity-50">
+                    class="rounded-xl bg-[#FF7A3D] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#e9682f] disabled:opacity-50">
                     <span wire:loading.remove wire:target="assignDeliveryAgent">
                         Assign Agent
                     </span>
@@ -1815,7 +1870,7 @@ default => 'bg-gray-100 text-gray-600',
 
         {{-- Modal --}}
         <div
-            class="relative w-full max-w-lg rounded-2xl bg-white shadow-2xl"
+            class="relative w-full max-w-lg rounded-xl bg-white shadow-2xl"
             wire:click.stop>
 
             {{-- Header --}}
@@ -2066,7 +2121,7 @@ default => 'bg-gray-100 text-gray-600',
         wire:keydown.escape="closeSalesAssignmentModal">
 
         <div
-            class="w-full max-w-lg rounded-2xl bg-white shadow-2xl"
+            class="w-full max-w-lg rounded-xl bg-white shadow-2xl"
             @click.stop>
 
             {{-- Header --}}
@@ -2201,7 +2256,7 @@ default => 'bg-gray-100 text-gray-600',
                     type="button"
                     wire:click="closeSalesAssignmentModal"
                     wire:loading.attr="disabled"
-                    class="rounded-xl border border-gray-300 bg-white px-5 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50">
+                    class="rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50">
                     Cancel
                 </button>
 
@@ -2209,7 +2264,7 @@ default => 'bg-gray-100 text-gray-600',
                     type="button"
                     wire:click="assignSalesUser"
                     wire:loading.attr="disabled"
-                    class="rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50">
+                    class="rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50">
 
                     <span wire:loading.remove wire:target="assignSalesUser">
                         Assign Staff
