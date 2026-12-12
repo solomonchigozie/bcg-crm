@@ -509,21 +509,9 @@ new
                     fn ($query) => $query->where('assigned_user_id', auth()->id())
                 );
 
-            // The Orders list is newest-first. Previous moves to the next older
-            // visible order; Next moves to the next newer visible order.
+            // Match the Orders list's newest-first ordering: Previous is the
+            // row immediately above this order; Next is the row immediately below.
             $previousOrder = (clone $visibleOrders)
-                ->where(function ($query) {
-                    $query->where('created_at', '<', $this->order->created_at)
-                        ->orWhere(function ($sameTime) {
-                            $sameTime->where('created_at', $this->order->created_at)
-                                ->where('id', '<', $this->order->id);
-                        });
-                })
-                ->orderByDesc('created_at')
-                ->orderByDesc('id')
-                ->first(['id', 'order_number']);
-
-            $nextOrder = (clone $visibleOrders)
                 ->where(function ($query) {
                     $query->where('created_at', '>', $this->order->created_at)
                         ->orWhere(function ($sameTime) {
@@ -533,6 +521,18 @@ new
                 })
                 ->orderBy('created_at')
                 ->orderBy('id')
+                ->first(['id', 'order_number']);
+
+            $nextOrder = (clone $visibleOrders)
+                ->where(function ($query) {
+                    $query->where('created_at', '<', $this->order->created_at)
+                        ->orWhere(function ($sameTime) {
+                            $sameTime->where('created_at', $this->order->created_at)
+                                ->where('id', '<', $this->order->id);
+                        });
+                })
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
                 ->first(['id', 'order_number']);
 
             return $this->view([
