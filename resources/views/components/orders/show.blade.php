@@ -1451,6 +1451,8 @@ default => 'bg-gray-100 text-gray-600',
 
                 </div>
 
+            </div>
+
             {{-- Manual customer review --}}
             <section class="mt-3 overflow-hidden rounded-xl border border-border bg-white shadow-sm">
                 <div class="flex flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-3">
@@ -1521,8 +1523,6 @@ default => 'bg-gray-100 text-gray-600',
                     @endif
                 </div>
             </section>
-
-            </div>
 
         </div>
 
