@@ -30,17 +30,7 @@ class extends Component
         $this->product_id = $product;
         $this->location_id = $location;
 
-        if ($product && $location) {
-            $stock = InventoryStock::where('product_id', $product)
-                ->where('location_id', $location)
-                ->first();
-
-            $this->new_quantity = $stock?->quantity ?? 0;
-        $this->low_stock_threshold = $stock?->low_stock_threshold;
-        $this->productDefaultThreshold = Product::find($this->product_id)?->low_stock_threshold;
-            $this->low_stock_threshold = $stock?->low_stock_threshold;
-            $this->productDefaultThreshold = Product::find($product)?->low_stock_threshold;
-        }
+        $this->loadCurrentQuantity();
     }
 
     public function updatedProductId(): void
@@ -55,7 +45,16 @@ class extends Component
 
     private function loadCurrentQuantity(): void
     {
+        $product = $this->product_id
+            ? Product::find($this->product_id)
+            : null;
+
+        $this->productDefaultThreshold = $product?->low_stock_threshold;
+
         if (! $this->product_id || ! $this->location_id) {
+            $this->new_quantity = 0;
+            $this->low_stock_threshold = null;
+
             return;
         }
 
@@ -64,6 +63,7 @@ class extends Component
             ->first();
 
         $this->new_quantity = $stock?->quantity ?? 0;
+        $this->low_stock_threshold = $stock?->low_stock_threshold;
     }
 
     public function save(): void
