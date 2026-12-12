@@ -24,6 +24,7 @@ new
                 ->get();
 
             $stocks = InventoryStock::query()
+                ->whereHas('location', fn ($query) => $query->where('type', '!=', 'delivery_agent'))
                 ->with(['product', 'location'])
                 ->when($this->search !== '', function ($query) {
                     $search = '%' . trim($this->search) . '%';
@@ -41,6 +42,7 @@ new
             // Location-level alerts use available stock, not physical stock.
             // A location override takes precedence over the product default.
             $lowStockCount = InventoryStock::query()
+                ->whereHas('location', fn ($query) => $query->where('type', '!=', 'delivery_agent'))
                 ->join('products', 'products.id', '=', 'inventory_stocks.product_id')
                 ->whereRaw(
                     'GREATEST(inventory_stocks.quantity - inventory_stocks.reserved_quantity, 0) > 0'
@@ -51,12 +53,14 @@ new
                 ->count();
 
             $outOfStockCount = InventoryStock::query()
+                ->whereHas('location', fn ($query) => $query->where('type', '!=', 'delivery_agent'))
                 ->whereRaw(
                     'GREATEST(quantity - reserved_quantity, 0) <= 0'
                 )
                 ->count();
 
             $lowStockItems = InventoryStock::query()
+                ->whereHas('location', fn ($query) => $query->where('type', '!=', 'delivery_agent'))
                 ->with(['product', 'location'])
                 ->join('products', 'products.id', '=', 'inventory_stocks.product_id')
                 ->whereRaw(
@@ -142,6 +146,15 @@ new
 
                 Transfer Stock
             </a>
+            <a
+                href="{{ route('inventory.agent-stock') }}"
+                class="inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-sm font-semibold text-indigo-700 shadow-sm transition hover:bg-indigo-100">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m8-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm8-1v6m3-3h-6" />
+                </svg>
+                Stock with Agents
+            </a>
+
 
         </div>
 
