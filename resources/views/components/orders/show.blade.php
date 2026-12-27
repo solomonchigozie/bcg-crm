@@ -404,7 +404,19 @@ new
                         );
                     }
 
+                    if ($order->remitted_at !== null) {
+                        throw new \\DomainException(
+                            'The delivery fee cannot be changed after this order has been marked as remitted.'
+                        );
+                    }
+
                     $amount = round((float) $validated['deliveryFee'], 2);
+
+                    if ($amount > (float) $order->total_amount) {
+                        throw new \\DomainException(
+                            'The delivery fee cannot be greater than the order amount.'
+                        );
+                    }
 
                     // Keep a stable identifier so we can find the expense
                     // even if the customer's state or address changes.
