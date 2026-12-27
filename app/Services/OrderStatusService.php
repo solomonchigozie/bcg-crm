@@ -94,12 +94,9 @@ class OrderStatusService
                 }
             }
 
-            if ($newStatus === OrderStatus::PROCESSING && $currentStatus === OrderStatus::RETURNED) {
-                // Re-reserve any quantity released when the order was returned.
-                // This reconciles against stock already reserved, consumed, or returned.
-                $this->inventory->reserve($order);
-
-                // The previous delivery assignment is no longer current.
+            if ($currentStatus === OrderStatus::RETURNED) {
+                // A returned order must wait for an explicit delivery-agent
+                // assignment before any inventory is reserved again.
                 $order->delivery_agent_id = null;
                 $order->assigned_at = null;
                 $order->assigned_by = null;
