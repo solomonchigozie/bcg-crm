@@ -1,13 +1,13 @@
 <?php
 
-use App\\Enums\\OrderStatus;
-use App\\Models\\DeliveryAgent;
-use App\\Models\\Order;
-use Illuminate\\Database\\Eloquent\\Builder;
-use Illuminate\\Support\\Facades\\DB;
-use Livewire\\Attributes\\Layout;
-use Livewire\\Component;
-use Livewire\\WithPagination;
+use App\Enums\OrderStatus;
+use App\Models\DeliveryAgent;
+use App\Models\Order;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
+use Livewire\Attributes\Layout;
+use Livewire\Component;
+use Livewire\WithPagination;
 
 new
     #[Layout('components.layouts.app')]
@@ -43,11 +43,11 @@ new
                         ->firstOrFail();
 
                     if ($order->status !== OrderStatus::DELIVERED->value) {
-                        throw new \\DomainException('Only delivered orders can be marked as remitted.');
+                        throw new \DomainException('Only delivered orders can be marked as remitted.');
                     }
 
                     if ($order->remittance_status !== 'pending') {
-                        throw new \\DomainException('This order has already been reconciled.');
+                        throw new \DomainException('This order has already been reconciled.');
                     }
 
                     $orderAmount = round((float) $order->total_amount, 2);
@@ -55,7 +55,7 @@ new
                     $remittance = round($orderAmount - $deliveryFee, 2);
 
                     if ($remittance < 0) {
-                        throw new \\DomainException('The delivery fee cannot be greater than the order amount.');
+                        throw new \DomainException('The delivery fee cannot be greater than the order amount.');
                     }
 
                     $order->forceFill([
@@ -67,9 +67,9 @@ new
                 });
 
                 session()->flash('success', 'Order marked as remitted successfully.');
-            } catch (\\DomainException $e) {
+            } catch (\DomainException $e) {
                 $this->addError('remittance', $e->getMessage());
-            } catch (\\Throwable $e) {
+            } catch (\Throwable $e) {
                 report($e);
                 $this->addError('remittance', 'The remittance could not be confirmed. Please try again.');
             }
