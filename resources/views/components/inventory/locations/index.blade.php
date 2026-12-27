@@ -14,8 +14,6 @@ class extends Component
 
     public string $search = '';
 
-    public ?int $viewingLocationId = null;
-
     public string $type = '';
 
     public string $country = '';
@@ -96,17 +94,6 @@ class extends Component
         ],
     ];
 }
-
-    public function viewLocation(int $id): void
-    {
-        $this->viewingLocationId = $id;
-        $this->showForm = false;
-    }
-
-    public function closeLocationDetails(): void
-    {
-        $this->viewingLocationId = null;
-    }
 
     public function updatedSearch(): void
     {
@@ -226,24 +213,8 @@ class extends Component
             ->latest()
             ->paginate(15);
 
-        $selectedLocation = $this->viewingLocationId
-            ? Location::query()
-                ->with(['deliveryAgent', 'stocks.product'])
-                ->find($this->viewingLocationId)
-            : null;
-
-        $locationReservations = $selectedLocation
-            ? OrderInventoryAllocation::query()
-                ->with(['product', 'order.customer'])
-                ->where('location_id', $selectedLocation->id)
-                ->latest()
-                ->get()
-            : collect();
-
         return $this->view([
             'locations' => $locations,
-            'selectedLocation' => $selectedLocation,
-            'locationReservations' => $locationReservations,
         ]);
     }
 }
@@ -547,13 +518,12 @@ class extends Component
 
                                 <div class="flex justify-end gap-2">
 
-                                    <button
-                                        type="button"
-                                        wire:click="viewLocation({{ $location->id }})"
+                                    <a
+                                        href="{{ route('inventory.locations.show', $location) }}"
                                         class="rounded-lg px-3 py-1.5 text-sm font-semibold text-primary hover:bg-primary/10"
                                     >
                                         View Inventory
-                                    </button>
+                                    </a>
 
                                     <button
                                         type="button"
@@ -599,17 +569,6 @@ class extends Component
 
     </div>
 
-    @if ($selectedLocation)
-        <section class="space-y-5 rounded-2xl border border-border bg-white p-5 sm:p-6">
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div>
-                    <p class="text-xs font-semibold uppercase tracking-wider text-muted">Location inventory</p>
-                    <h2 class="mt-1 text-base font-semibold text-accent">{{ $selectedLocation->name }}</h2>
-                    <p class="mt-1 text-sm text-muted">
-                        {{ $selectedLocation->code }} · {{ ucwords(str_replace('_', ' ', $selectedLocation->type)) }}
-                        @if ($selectedLocation->deliveryAgent)
-                            · {{ $selectedLocation->deliveryAgent->name }}
-                        @endif
                     </p>
                 </div>
                 <button type="button" wire:click="closeLocationDetails" class="self-start rounded-lg border border-border px-3 py-2 text-sm font-semibold text-accent hover:bg-surface">
