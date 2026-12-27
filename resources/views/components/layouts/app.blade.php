@@ -372,6 +372,23 @@
                     </a>
                     @endcan
 
+                    {{-- Agent Remittances --}}
+                    @can('delivery.view')
+                    <a
+                        href="{{ route('remittances.index') }}"
+                        wire:navigate
+                        class="{{ request()->routeIs('remittances.*')
+                            ? 'bg-primary-light text-primary'
+                            : 'text-muted hover:bg-surface hover:text-accent' }}
+                        flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition">
+                        <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                d="M3 7h18M5 7v13h14V7M8 11h8M8 15h5M7 4h10" />
+                        </svg>
+                        <span>Agent Remittances</span>
+                    </a>
+                    @endcan
+
                 </div>
                 @endif
 
