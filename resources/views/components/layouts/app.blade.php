@@ -161,7 +161,7 @@
                     {{-- Remittance --}}
                     @can('delivery.view')
                     @php
-                        $pendingRemittanceCount = \\App\\Models\\Order::query()
+                        $pendingRemittanceCount = \App\Models\Order::query()
                             ->where('status', 'delivered')
                             ->where('remittance_status', 'pending')
                             ->count();
