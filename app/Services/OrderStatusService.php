@@ -122,6 +122,15 @@ class OrderStatusService
             if ($newStatus === OrderStatus::DELIVERED) {
                 $this->inventory->consume($order);
                 $order->delivered_at = now();
+
+                // New deliveries enter remittance tracking. Existing orders
+                // are grandfathered by the migration and are not backfilled.
+                $order->remittance_status = $order->delivery_agent_id
+                    ? 'pending'
+                    : 'not_applicable';
+                $order->remitted_amount = null;
+                $order->remitted_at = null;
+                $order->remitted_by = null;
             }
 
             if ($newStatus === OrderStatus::FAILED_DELIVERY) {
