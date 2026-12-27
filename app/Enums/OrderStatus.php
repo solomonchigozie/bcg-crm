@@ -125,6 +125,9 @@ enum OrderStatus: string
             ],
             self::RETURNED => [
                 self::PROCESSING,
+                self::RESCHEDULED,
+                self::NOT_PICKING_CALLS,
+                self::SWITCHED_OFF,
                 self::CANCELLED,
             ],
             self::DELIVERED,
