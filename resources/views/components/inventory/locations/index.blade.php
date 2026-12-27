@@ -692,6 +692,7 @@ class extends Component
                                 <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-muted">Reserved</th>
                                 <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-muted">Consumed</th>
                                 <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-muted">Released</th>
+                                <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-muted">Returned</th>
                                 <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-muted">Still reserved</th>
                                 <th class="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-muted">Order status</th>
                             </tr>
@@ -708,11 +709,12 @@ class extends Component
                                     <td class="px-4 py-3 text-right text-sm tabular-nums text-accent">{{ number_format($allocation->reserved_quantity) }}</td>
                                     <td class="px-4 py-3 text-right text-sm tabular-nums text-accent">{{ number_format($allocation->consumed_quantity) }}</td>
                                     <td class="px-4 py-3 text-right text-sm tabular-nums text-accent">{{ number_format($allocation->released_quantity) }}</td>
+                                    <td class="px-4 py-3 text-right text-sm tabular-nums text-accent">{{ number_format($allocation->returned_quantity) }}</td>
                                     <td class="px-4 py-3 text-right text-sm font-semibold tabular-nums {{ $remainingReserved > 0 ? 'text-amber-700' : 'text-muted' }}">{{ number_format($remainingReserved) }}</td>
                                     <td class="px-4 py-3 text-sm text-accent">{{ $allocation->order?->status ? ucwords(str_replace('_', ' ', $allocation->order->status)) : '—' }}</td>
                                 </tr>
                             @empty
-                                <tr><td colspan="7" class="px-4 py-8 text-center text-sm text-muted">No reservation records have been recorded for this location.</td></tr>
+                                <tr><td colspan="8" class="px-4 py-8 text-center text-sm text-muted">No reservation records have been recorded for this location.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
