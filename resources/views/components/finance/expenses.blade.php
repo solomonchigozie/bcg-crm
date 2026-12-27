@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\FinanceCategory;
 use App\Models\FinanceTransaction;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
@@ -9,28 +10,54 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
     use WithPagination;
 
     public string $search = '';
+    public string $categoryId = '';
+    public string $period = 'this_month';
     public string $dateFrom = '';
     public string $dateTo = '';
-
-    public function mount(): void
-    {
-        $this->dateFrom = now()->startOfMonth()->format('Y-m-d');
-        $this->dateTo = now()->format('Y-m-d');
-    }
 
     public function updatingSearch(): void
     {
         $this->resetPage();
     }
 
-    public function updatingDateFrom(): void
+    public function updatedCategoryId(): void
     {
         $this->resetPage();
     }
 
-    public function updatingDateTo(): void
+    public function updatedPeriod(): void
     {
         $this->resetPage();
+    }
+
+    public function updatedDateFrom(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedDateTo(): void
+    {
+        $this->resetPage();
+    }
+
+    private function selectedDateRange(): array
+    {
+        $today = now();
+
+        return match ($this->period) {
+            'today' => [$today->copy()->startOfDay(), $today->copy()->endOfDay()],
+            'yesterday' => [$today->copy()->subDay()->startOfDay(), $today->copy()->subDay()->endOfDay()],
+            'last_7_days' => [$today->copy()->subDays(6)->startOfDay(), $today->copy()->endOfDay()],
+            'last_30_days' => [$today->copy()->subDays(29)->startOfDay(), $today->copy()->endOfDay()],
+            'this_month' => [$today->copy()->startOfMonth(), $today->copy()->endOfDay()],
+            'last_month' => [$today->copy()->subMonthNoOverflow()->startOfMonth(), $today->copy()->subMonthNoOverflow()->endOfMonth()],
+            'this_year' => [$today->copy()->startOfYear(), $today->copy()->endOfDay()],
+            'custom' => [
+                $this->dateFrom !== '' ? now()->parse($this->dateFrom)->startOfDay() : null,
+                $this->dateTo !== '' ? now()->parse($this->dateTo)->endOfDay() : null,
+            ],
+            default => [$today->copy()->startOfMonth(), $today->copy()->endOfDay()],
+        };
     }
 
     public function delete(int $id): void
@@ -66,12 +93,18 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
             });
         }
 
-        if ($this->dateFrom !== '') {
-            $query->whereDate('transaction_date', '>=', $this->dateFrom);
+        if ($this->categoryId !== '') {
+            $query->where('finance_category_id', $this->categoryId);
         }
 
-        if ($this->dateTo !== '') {
-            $query->whereDate('transaction_date', '<=', $this->dateTo);
+        [$startDate, $endDate] = $this->selectedDateRange();
+
+        if ($startDate !== null) {
+            $query->where('transaction_date', '>=', $startDate);
+        }
+
+        if ($endDate !== null) {
+            $query->where('transaction_date', '<=', $endDate);
         }
 
         $totalExpenses = (clone $query)->sum('amount');
@@ -83,6 +116,7 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
                 ->paginate(15),
 
             'totalExpenses' => $totalExpenses,
+            'categories' => FinanceCategory::query()->orderBy('name')->get(),
         ];
     }
 };
@@ -155,31 +189,74 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
                 </p>
             </div>
 
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div class="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:max-w-2xl">
 
                 <div>
-                    <label class="mb-1.5 block text-xs font-semibold text-muted">
-                        From
+                    <label for="expense-period" class="mb-1.5 block text-xs font-semibold text-muted">
+                        Date range
                     </label>
 
-                    <input
-                        type="date"
-                        wire:model.live="dateFrom"
+                    <select
+                        id="expense-period"
+                        wire:model.live="period"
                         class="w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm text-accent outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/10"
                     >
+                        <option value="today">Today</option>
+                        <option value="yesterday">Yesterday</option>
+                        <option value="last_7_days">Last 7 Days</option>
+                        <option value="last_30_days">Last 30 Days</option>
+                        <option value="this_month">This Month</option>
+                        <option value="last_month">Last Month</option>
+                        <option value="this_year">This Year</option>
+                        <option value="custom">Custom Range</option>
+                    </select>
                 </div>
 
                 <div>
-                    <label class="mb-1.5 block text-xs font-semibold text-muted">
-                        To
+                    <label for="expense-category" class="mb-1.5 block text-xs font-semibold text-muted">
+                        Category
                     </label>
 
-                    <input
-                        type="date"
-                        wire:model.live="dateTo"
+                    <select
+                        id="expense-category"
+                        wire:model.live="categoryId"
                         class="w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm text-accent outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/10"
                     >
+                        <option value="">All Categories</option>
+                        @foreach ($categories as $category)
+                            <option value="{{ $category->id }}">{{ $category->name }}</option>
+                        @endforeach
+                    </select>
                 </div>
+
+                @if ($period === 'custom')
+                    <div>
+                        <label for="expense-date-from" class="mb-1.5 block text-xs font-semibold text-muted">
+                            From
+                        </label>
+
+                        <input
+                            id="expense-date-from"
+                            type="date"
+                            wire:model.live="dateFrom"
+                            class="w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm text-accent outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/10"
+                        >
+                    </div>
+
+                    <div>
+                        <label for="expense-date-to" class="mb-1.5 block text-xs font-semibold text-muted">
+                            To
+                        </label>
+
+                        <input
+                            id="expense-date-to"
+                            type="date"
+                            wire:model.live="dateTo"
+                            min="{{ $dateFrom }}"
+                            class="w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm text-accent outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/10"
+                        >
+                    </div>
+                @endif
 
             </div>
 
