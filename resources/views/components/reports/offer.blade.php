@@ -237,9 +237,12 @@ class extends Component
 
         $offerPerformance = Offer::query()
             ->when(
+                $this->productId !== '',
+                fn (Builder $query) => $query->whereHas('items', fn (Builder $items) => $items->where('product_id', $this->productId))
+            )
+            ->when(
                 $this->offerId !== '',
-                fn (Builder $query) =>
-                    $query->where('id', $this->offerId)
+                fn (Builder $query) => $query->where('id', $this->offerId)
             )
             ->withCount([
                 'orders as order_count' => function (Builder $query) {
@@ -247,9 +250,12 @@ class extends Component
 
                     $query->whereBetween('created_at', [$from, $to])
                         ->when(
+                            $this->productId !== '',
+                            fn (Builder $orders) => $orders->whereHas('items', fn (Builder $items) => $items->where('product_id', $this->productId))
+                        )
+                        ->when(
                             $this->status !== '',
-                            fn (Builder $query) =>
-                                $query->where('status', $this->status)
+                            fn (Builder $query) => $query->where('status', $this->status)
                         );
                 },
             ])
@@ -258,7 +264,11 @@ class extends Component
                     [$from, $to] = $this->dateRange();
 
                     $query->whereBetween('created_at', [$from, $to])
-                        ->where('status', OrderStatus::DELIVERED->value);
+                        ->where('status', OrderStatus::DELIVERED->value)
+                        ->when(
+                            $this->productId !== '',
+                            fn (Builder $orders) => $orders->whereHas('items', fn (Builder $items) => $items->where('product_id', $this->productId))
+                        );
                 },
             ])
             ->withSum([
@@ -266,7 +276,11 @@ class extends Component
                     [$from, $to] = $this->dateRange();
 
                     $query->whereBetween('created_at', [$from, $to])
-                        ->where('status', OrderStatus::DELIVERED->value);
+                        ->where('status', OrderStatus::DELIVERED->value)
+                        ->when(
+                            $this->productId !== '',
+                            fn (Builder $orders) => $orders->whereHas('items', fn (Builder $items) => $items->where('product_id', $this->productId))
+                        );
                 },
             ], 'total_amount')
             ->withSum([
@@ -275,9 +289,12 @@ class extends Component
 
                     $query->whereBetween('created_at', [$from, $to])
                         ->when(
+                            $this->productId !== '',
+                            fn (Builder $orders) => $orders->whereHas('items', fn (Builder $items) => $items->where('product_id', $this->productId))
+                        )
+                        ->when(
                             $this->status !== '',
-                            fn (Builder $query) =>
-                                $query->where('status', $this->status)
+                            fn (Builder $query) => $query->where('status', $this->status)
                         );
                 },
             ], 'total_amount')
