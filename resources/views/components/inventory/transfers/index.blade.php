@@ -3,12 +3,32 @@
 use App\Models\StockTransfer;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
+use Livewire\WithPagination;
 
 new
     #[Layout('components.layouts.app')]
     class extends Component
     {
+        use WithPagination;
+
         public string $status = '';
+        public string $dateFrom = '';
+        public string $dateTo = '';
+
+        public function updatedStatus(): void
+        {
+            $this->resetPage();
+        }
+
+        public function updatedDateFrom(): void
+        {
+            $this->resetPage();
+        }
+
+        public function updatedDateTo(): void
+        {
+            $this->resetPage();
+        }
 
         public function render()
         {
@@ -21,6 +41,12 @@ new
                 ])
                 ->when($this->status !== '', function ($query) {
                     $query->where('status', $this->status);
+                })
+                ->when($this->dateFrom !== '', function ($query) {
+                    $query->whereDate('created_at', '>=', $this->dateFrom);
+                })
+                ->when($this->dateTo !== '', function ($query) {
+                    $query->whereDate('created_at', '<=', $this->dateTo);
                 })
                 ->latest()
                 ->paginate(20);
@@ -64,9 +90,9 @@ new
     <div class="rounded-2xl border border-border bg-white p-4 shadow-sm sm:flex sm:items-center sm:justify-between sm:px-5">
         <div class="mb-3 sm:mb-0">
             <h2 class="text-sm font-semibold text-accent">Filter transfers</h2>
-            <p class="mt-1 text-xs text-muted">Narrow the list by its current status.</p>
+            <p class="mt-1 text-xs text-muted">Filter transfers by status and creation date.</p>
         </div>
-        <div class="w-full sm:w-64">
+        <div class="grid w-full grid-cols-1 gap-3 sm:w-auto sm:grid-cols-[16rem_11rem_11rem]">
             <select
                 wire:model.live="status"
                 aria-label="Filter transfers by status"
@@ -75,9 +101,30 @@ new
                 <option value="">All Transfers</option>
                 <option value="pending">Pending</option>
                 <option value="dispatched">Dispatched</option>
+                <option value="in_transit">In Transit</option>
                 <option value="received">Received</option>
                 <option value="cancelled">Cancelled</option>
             </select>
+            <div>
+                <label for="transfer-date-from" class="mb-1.5 block text-xs font-medium text-muted">From date</label>
+                <input
+                    id="transfer-date-from"
+                    type="date"
+                    wire:model.live="dateFrom"
+                    aria-label="Filter transfers from date"
+                    class="w-full rounded-xl border border-border bg-white px-3 py-3 text-sm text-accent shadow-sm outline-none transition focus:border-secondary focus:ring-4 focus:ring-secondary/10"
+                >
+            </div>
+            <div>
+                <label for="transfer-date-to" class="mb-1.5 block text-xs font-medium text-muted">To date</label>
+                <input
+                    id="transfer-date-to"
+                    type="date"
+                    wire:model.live="dateTo"
+                    aria-label="Filter transfers to date"
+                    class="w-full rounded-xl border border-border bg-white px-3 py-3 text-sm text-accent shadow-sm outline-none transition focus:border-secondary focus:ring-4 focus:ring-secondary/10"
+                >
+            </div>
         </div>
     </div>
 
