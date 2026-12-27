@@ -10,11 +10,6 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component
 
     public string $search = '';
 
-    public function updatedSearch(): void
-    {
-        $this->resetPage();
-    }
-
     public function render()
     {
         $permissions = Permission::query()
