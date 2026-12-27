@@ -104,7 +104,7 @@
                 {{-- =========================
          SALES
     ========================== --}}
-                @if(auth()->user()->can('orders.view') || auth()->user()->can('customers.view') || auth()->user()->can('delivery.view'))
+                @if(auth()->user()->can('orders.view') || auth()->user()->can('customers.view') || auth()->user()->can('remittance.view'))
                 <p class="mb-2 mt-5 px-3 text-[11px] font-bold uppercase tracking-wider text-muted-light">
                     Sales
                 </p>
@@ -159,7 +159,7 @@
                     @endcan
 
                     {{-- Remittance --}}
-                    @can('delivery.view')
+                    @can('remittance.view')
                     @php
                         $pendingRemittanceCount = \App\Models\Order::query()
                             ->where('status', 'delivered')
