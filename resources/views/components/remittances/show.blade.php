@@ -221,7 +221,11 @@ new
                     @forelse ($orders as $order)
                         <tr wire:key="pending-remittance-{{ $order->id }}" class="hover:bg-surface/60">
                             <td class="px-5 py-4">
-                                <a href="{{ route('orders.show', $order) }}" wire:navigate class="font-semibold text-primary hover:underline">{{ $order->order_number }}</a>
+                                @can('orders.view')
+                                    <a href="{{ route('orders.show', $order) }}" wire:navigate class="font-semibold text-primary hover:underline">{{ $order->order_number }}</a>
+                                @else
+                                    <span class="font-semibold text-accent">{{ $order->order_number }}</span>
+                                @endcan
                                 <p class="mt-1 text-xs text-muted">{{ $order->delivered_at?->format('d M Y') ?: '—' }}</p>
                             </td>
                             <td class="px-5 py-4">
