@@ -18,7 +18,7 @@ class extends Component
 
     public string $dateFrom = '';
     public string $dateTo = '';
-    public string $datePreset = 'this_month';
+    public string $datePreset = 'today';
     public string $offerId = '';
     public string $status = '';
     public int $perPage = 15;
@@ -64,6 +64,10 @@ class extends Component
         $today = Carbon::today();
 
         return match ($this->datePreset) {
+            'today' => [
+                $today->copy()->startOfDay(),
+                $today->copy()->endOfDay(),
+            ],
             'yesterday' => [
                 Carbon::yesterday()->startOfDay(),
                 Carbon::yesterday()->endOfDay(),
@@ -378,6 +382,7 @@ class extends Component
                     wire:model.live="datePreset"
                     class="block h-11 w-full rounded-xl border border-border bg-white px-3 text-sm font-medium text-accent shadow-sm outline-none transition hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15"
                 >
+                    <option value="today">Today</option>
                     <option value="yesterday">Yesterday</option>
                     <option value="last_7_days">Last 7 days</option>
                     <option value="last_30_days">Last 30 days</option>
