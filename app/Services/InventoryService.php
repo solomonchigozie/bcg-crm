@@ -832,8 +832,16 @@ class InventoryService
                 ->lockForUpdate()
                 ->get();
 
-            if ($allocations->isEmpty()) {
-                // Get the required quantities from the order items.
+            $hasActiveAllocations = $allocations->contains(function ($allocation) {
+                return (int) $allocation->reserved_quantity
+                    - (int) $allocation->consumed_quantity
+                    - (int) $allocation->released_quantity > 0;
+            });
+
+            if ($allocations->isEmpty() || ! $hasActiveAllocations) {
+                // A returned order may retain historical, fully released
+                // allocations. Rebuild only its outstanding requirement at
+                // the explicitly selected delivery agent's location.
                 $requiredProducts = $order->items()
                     ->select('product_id')
                     ->selectRaw('SUM(quantity) as required_quantity')
@@ -852,7 +860,16 @@ class InventoryService
 
                 foreach ($requiredProducts as $item) {
                     $productId = (int) $item->product_id;
-                    $required = (int) $item->required_quantity;
+                    $productAllocations = $allocations->where('product_id', $productId);
+                    $netConsumed = max(
+                        0,
+                        (int) $productAllocations->sum('consumed_quantity')
+                            - (int) $productAllocations->sum('returned_quantity')
+                    );
+                    $required = max(
+                        0,
+                        (int) $item->required_quantity - $netConsumed
+                    );
 
                     if ($required <= 0) {
                         continue;
