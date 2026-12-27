@@ -15,9 +15,11 @@ new
         public string $dateFrom = '';
         public string $dateTo = '';
 
+        private const PAGINATION_PAGE_NAME = 'transfersPage';
+
         public function updatedStatus(): void
         {
-            $this->resetPage();
+            $this->resetPage(self::PAGINATION_PAGE_NAME);
         }
 
         public function updatedDateFrom(): void
@@ -49,7 +51,7 @@ new
                     $query->whereDate('created_at', '<=', $this->dateTo);
                 })
                 ->latest()
-                ->paginate(20);
+                ->paginate(20, ['*'], self::PAGINATION_PAGE_NAME);
 
             return $this->view([
                 'transfers' => $transfers,
