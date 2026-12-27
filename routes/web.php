@@ -174,11 +174,11 @@ Route::middleware(['auth'])->group(function () {
         ->name('delivery-agents.show');
 
     Route::livewire('/remittances', 'remittances.index')
-        ->middleware('can:delivery.view')
+        ->middleware('can:remittance.view')
         ->name('remittances.index');
 
     Route::livewire('/remittances/{deliveryAgent}', 'remittances.show')
-        ->middleware('can:delivery.view')
+        ->middleware('can:remittance.view')
         ->name('remittances.show');
 
     Route::view('/reports', 'reports.index')
