@@ -24,12 +24,12 @@ new
 
         public function updatedDateFrom(): void
         {
-            $this->resetPage();
+            $this->resetPage(self::PAGINATION_PAGE_NAME);
         }
 
         public function updatedDateTo(): void
         {
-            $this->resetPage();
+            $this->resetPage(self::PAGINATION_PAGE_NAME);
         }
 
         public function render()
