@@ -64,7 +64,7 @@ new
 
 <div class="space-y-6">
     <div>
-        <h1 class="text-2xl font-bold tracking-tight text-accent">Agent Remittances</h1>
+        <h1 class="text-2xl font-bold tracking-tight text-accent">Remittance</h1>
         <p class="mt-1 text-sm text-muted">Track delivered orders awaiting cash remittance from delivery agents.</p>
     </div>
 
@@ -89,7 +89,7 @@ new
         <div class="flex flex-col gap-4 border-b border-border p-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
                 <h2 class="font-bold text-accent">Delivery Agents</h2>
-                <p class="mt-1 text-sm text-muted">Open an agent to review and confirm their pending orders.</p>
+                <p class="mt-1 text-sm text-muted">Open an agent to review delivery fees and confirm pending remittances.</p>
             </div>
             <input
                 type="search"
