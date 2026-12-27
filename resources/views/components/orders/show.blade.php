@@ -380,8 +380,7 @@ new
 
         public function saveDeliveryFee(): void
         {
-            $this->authorize('orders.update');
-            abort_unless(auth()->user()->can('finance.create'), 403);
+            $this->authorize('orders.delivery_fee.update');
 
             $validated = $this->validate([
                 'deliveryFee' => ['required', 'numeric', 'min:0', 'max:999999999.99'],
@@ -1526,7 +1525,7 @@ default => 'bg-gray-100 text-gray-600',
                             </span>
                         </div>
 
-                        @if ($status === OrderStatus::DELIVERED->value && auth()->user()->can('orders.update') && auth()->user()->can('finance.create'))
+                        @if ($status === OrderStatus::DELIVERED->value && auth()->user()->can('orders.delivery_fee.update'))
                         <form wire:submit="saveDeliveryFee" class="mt-4 space-y-3">
                             <div>
                                 <label for="deliveryFee" class="mb-1.5 block text-sm font-semibold text-accent">
