@@ -51,8 +51,12 @@ new
 
             $range = $this->dateRange();
 
-            if ($range && $range[0]->lte($range[1])) {
-                $query->whereBetween('delivered_at', $range);
+            if ($range) {
+                if ($range[0]->gt($range[1])) {
+                    $query->whereRaw('1 = 0');
+                } else {
+                    $query->whereBetween('delivered_at', $range);
+                }
             }
 
             return $query;
@@ -64,6 +68,15 @@ new
                 $this->customStartDate = '';
                 $this->customEndDate = '';
             }
+        }
+
+        public function clearFilters(): void
+        {
+            $this->agentFilter = '';
+            $this->stateFilter = '';
+            $this->datePreset = 'all';
+            $this->customStartDate = '';
+            $this->customEndDate = '';
         }
 
         public function render()
@@ -80,7 +93,18 @@ new
                     'pending_remittance_total' => Order::query()
                         ->selectRaw('COALESCE(SUM(total_amount - delivery_fee), 0)')
                         ->whereColumn('delivery_agent_id', 'delivery_agents.id')
-                        ->tap($pendingOrders),
+                        ->where('status', 'delivered')
+                        ->where('remittance_status', 'pending')
+                        ->when($this->agentFilter !== '', fn (Builder $query) => $query->where('delivery_agent_id', (int) $this->agentFilter))
+                        ->when($this->dateRange() !== null, function (Builder $query) {
+                            $range = $this->dateRange();
+
+                            if ($range[0]->gt($range[1])) {
+                                $query->whereRaw('1 = 0');
+                            } else {
+                                $query->whereBetween('delivered_at', $range);
+                            }
+                        }),
                 ])
                 ->orderByRaw("CASE WHEN state IS NULL OR state = '' THEN 1 ELSE 0 END")
                 ->orderBy('state')
@@ -188,8 +212,8 @@ new
                 </div>
 
                 <div class="flex items-end">
-                    <button type="button" wire:click="$set('agentFilter', '')" class="w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm font-semibold text-accent transition hover:bg-surface">
-                        Clear agent filter
+                    <button type="button" wire:click="clearFilters" class="w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm font-semibold text-accent transition hover:bg-surface">
+                        Reset filters
                     </button>
                 </div>
             </div>
