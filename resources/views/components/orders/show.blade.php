@@ -399,18 +399,18 @@ new
                         : (string) $order->status;
 
                     if ($status !== OrderStatus::DELIVERED->value) {
-                        throw new \\DomainException(
+                        throw new \DomainException(
                             'A delivery fee can only be recorded after the order is delivered.'
                         );
                     }
 
                     if ($order->remitted_at !== null) {
-                        throw new \\DomainException(
+                        throw new \DomainException(
                             'The delivery fee cannot be changed after this order has been marked as remitted.'
                         );
                     }
 
-                    app(\\App\\Services\\OrderDeliveryFeeService::class)->save(
+                    app(\App\Services\OrderDeliveryFeeService::class)->save(
                         $order,
                         (float) $validated['deliveryFee'],
                         auth()->id()
@@ -426,9 +426,9 @@ new
                         ? 'Delivery fee saved and recorded under Expenses → Delivery.'
                         : 'Delivery fee cleared and its linked expense removed.'
                 );
-            } catch (\\DomainException $e) {
+            } catch (\DomainException $e) {
                 $this->addError('deliveryFee', $e->getMessage());
-            } catch (\\Throwable $e) {
+            } catch (\Throwable $e) {
                 report($e);
 
                 $this->addError(
