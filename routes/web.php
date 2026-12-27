@@ -157,6 +157,10 @@ Route::middleware(['auth'])->group(function () {
         ->middleware('can:inventory.view')
         ->name('inventory.locations.index');
 
+    Route::livewire('/inventory/locations/{location}', 'inventory.locations.show')
+        ->middleware('can:inventory.view')
+        ->name('inventory.locations.show');
+
     Route::livewire('/inventory/transfers/{transfer}', 'inventory.transfers.show')
         ->middleware('can:inventory.view')
         ->name('inventory.transfers.show');
