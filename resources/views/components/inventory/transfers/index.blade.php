@@ -95,7 +95,10 @@ new
             <p class="mt-1 text-xs text-muted">Filter transfers by status and creation date.</p>
         </div>
         <div class="grid w-full grid-cols-1 gap-3 sm:w-auto sm:grid-cols-[11rem_11rem_11rem]">
-            <select
+            <div>
+                <label for="transfer-status" class="mb-1.5 block text-xs font-medium text-muted">Status</label>
+                <select
+                    id="transfer-status"
                 wire:model.live="status"
                 aria-label="Filter transfers by status"
                 class="w-full rounded-xl border border-border bg-white px-3 py-3 text-sm text-accent shadow-sm outline-none transition focus:border-secondary focus:ring-4 focus:ring-secondary/10"
@@ -106,7 +109,8 @@ new
                 <option value="in_transit">In Transit</option>
                 <option value="received">Received</option>
                 <option value="cancelled">Cancelled</option>
-            </select>
+                </select>
+            </div>
             <div>
                 <label for="transfer-date-from" class="mb-1.5 block text-xs font-medium text-muted">From date</label>
                 <input
