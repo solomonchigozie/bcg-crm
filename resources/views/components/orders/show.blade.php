@@ -399,113 +399,22 @@ new
                         : (string) $order->status;
 
                     if ($status !== OrderStatus::DELIVERED->value) {
-                        throw new \DomainException(
+                        throw new \\DomainException(
                             'A delivery fee can only be recorded after the order is delivered.'
                         );
                     }
 
                     if ($order->remitted_at !== null) {
-                        throw new \DomainException(
+                        throw new \\DomainException(
                             'The delivery fee cannot be changed after this order has been marked as remitted.'
                         );
                     }
 
-                    $amount = round((float) $validated['deliveryFee'], 2);
-
-                    if ($amount > (float) $order->total_amount) {
-                        throw new \DomainException(
-                            'The delivery fee cannot be greater than the order amount.'
-                        );
-                    }
-
-                    // Keep a stable identifier so we can find the expense
-                    // even if the customer's state or address changes.
-                    $orderReference = 'ORDER-DELIVERY-FEE-' . $order->id;
-
-                    $transactions = FinanceTransaction::query()
-                        ->where('type', 'expense')
-                        ->where(function ($query) use ($orderReference) {
-                            $query->where('reference', $orderReference)
-                                ->orWhere('reference', 'like', '% | ' . $orderReference);
-                        })
-                        ->lockForUpdate()
-                        ->get();
-
-                    $order->delivery_fee = $amount;
-                    $order->save();
-
-                    // A zero fee removes any previously linked delivery expense.
-                    if ($amount <= 0) {
-                        foreach ($transactions as $transaction) {
-                            $transaction->delete();
-                        }
-
-                        return;
-                    }
-
-                    $category = FinanceCategory::query()
-                        ->whereRaw('LOWER(name) = ?', ['delivery'])
-                        ->where('type', 'expense')
-                        ->lockForUpdate()
-                        ->first();
-
-                    if ($category && ! $category->is_active) {
-                        throw new \DomainException(
-                            'The Delivery expense category is inactive. Activate it in Finance Categories and try again.'
-                        );
-                    }
-
-                    if (! $category) {
-                        $category = FinanceCategory::create([
-                            'name' => 'Delivery',
-                            'type' => 'expense',
-                            'description' => 'Delivery and courier costs',
-                            'is_active' => true,
-                        ]);
-                    }
-
-                    // Get the customer's delivery location.
-                    $state = trim((string) ($order->customer?->state ?? ''));
-                    $address = trim((string) ($order->customer?->address ?? ''));
-
-                    $state = $state !== '' ? $state : 'Unknown state';
-                    $address = $address !== '' ? $address : 'Address not provided';
-
-                    // Put location first so it is visible during financial reviews.
-                    // Keep the order identifier at the end for reliable matching.
-                    $location = $state . ' - ' . $address;
-                    $suffix = ' | ' . $orderReference;
-
-                    // Finance transaction references are typically limited to
-                    // 255 characters. Preserve the complete order identifier.
-                    $maxLocationLength = 255 - strlen($suffix);
-                    $location = substr($location, 0, $maxLocationLength);
-
-                    $reference = $location . $suffix;
-
-                    $transaction = $transactions->first();
-
-                    if (! $transaction) {
-                        $transaction = new FinanceTransaction();
-                        $transaction->created_by = auth()->id();
-                    }
-
-                    $transaction->category_id = $category->id;
-                    $transaction->type = 'expense';
-                    $transaction->amount = $amount;
-                    $transaction->transaction_date = now()->toDateString();
-                    $transaction->reference = $reference;
-                    $transaction->description =
-                        'Delivery fee for order ' . $order->order_number;
-                    $transaction->notes =
-                        'Automatically recorded from order details. Order ID: '
-                        . $order->id;
-                    $transaction->save();
-
-                    // Remove any duplicate expenses linked to this order.
-                    foreach ($transactions->skip(1) as $duplicate) {
-                        $duplicate->delete();
-                    }
+                    app(\\App\\Services\\OrderDeliveryFeeService::class)->save(
+                        $order,
+                        (float) $validated['deliveryFee'],
+                        auth()->id()
+                    );
                 });
 
                 $this->order->refresh();
@@ -517,9 +426,9 @@ new
                         ? 'Delivery fee saved and recorded under Expenses → Delivery.'
                         : 'Delivery fee cleared and its linked expense removed.'
                 );
-            } catch (\DomainException $e) {
+            } catch (\\DomainException $e) {
                 $this->addError('deliveryFee', $e->getMessage());
-            } catch (\Throwable $e) {
+            } catch (\\Throwable $e) {
                 report($e);
 
                 $this->addError(
