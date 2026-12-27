@@ -104,7 +104,7 @@
                 {{-- =========================
          SALES
     ========================== --}}
-                @if(auth()->user()->can('orders.view') || auth()->user()->can('customers.view'))
+                @if(auth()->user()->can('orders.view') || auth()->user()->can('customers.view') || auth()->user()->can('delivery.view'))
                 <p class="mb-2 mt-5 px-3 text-[11px] font-bold uppercase tracking-wider text-muted-light">
                     Sales
                 </p>
@@ -155,6 +155,34 @@
                         </svg>
 
                         <span>Customers</span>
+                    </a>
+                    @endcan
+
+                    {{-- Remittance --}}
+                    @can('delivery.view')
+                    @php
+                        $pendingRemittanceCount = \\App\\Models\\Order::query()
+                            ->where('status', 'delivered')
+                            ->where('remittance_status', 'pending')
+                            ->count();
+                    @endphp
+                    <a
+                        href="{{ route('remittances.index') }}"
+                        wire:navigate
+                        class="{{ request()->routeIs('remittances.*')
+                            ? 'bg-primary-light text-primary'
+                            : 'text-muted hover:bg-surface hover:text-accent' }}
+                        flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition">
+                        <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                d="M3 7h18M5 7v13h14V7M8 11h8M8 15h5M7 4h10" />
+                        </svg>
+                        <span class="flex-1">Remittance</span>
+                        @if ($pendingRemittanceCount > 0)
+                            <span class="inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                                {{ $pendingRemittanceCount > 99 ? '99+' : $pendingRemittanceCount }}
+                            </span>
+                        @endif
                     </a>
                     @endcan
 
@@ -369,23 +397,6 @@
                         </svg>
 
                         <span>Delivery Agents</span>
-                    </a>
-                    @endcan
-
-                    {{-- Agent Remittances --}}
-                    @can('delivery.view')
-                    <a
-                        href="{{ route('remittances.index') }}"
-                        wire:navigate
-                        class="{{ request()->routeIs('remittances.*')
-                            ? 'bg-primary-light text-primary'
-                            : 'text-muted hover:bg-surface hover:text-accent' }}
-                        flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition">
-                        <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                                d="M3 7h18M5 7v13h14V7M8 11h8M8 15h5M7 4h10" />
-                        </svg>
-                        <span>Agent Remittances</span>
                     </a>
                     @endcan
 
