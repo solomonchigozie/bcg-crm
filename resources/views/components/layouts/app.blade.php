@@ -520,22 +520,31 @@
                     Insights
                 </p>
 
-                <div class="space-y-0.5">
-
-                    <a
-                        href="{{ route('reports.index') }}"
-                        class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold text-muted transition hover:bg-surface hover:text-accent">
-                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="1.8"
-                                d="M4 19V5m0 14h16M8 16v-4m4 4V8m4 8v-7" />
+                <div x-data="{ reportsOpen: {{ request()->routeIs('reports.*') ? 'true' : 'false' }} }" class="space-y-0.5">
+                    <button
+                        type="button"
+                        @click="reportsOpen = !reportsOpen"
+                        :aria-expanded="reportsOpen"
+                        class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition {{ request()->routeIs('reports.*') ? 'bg-primary-light text-primary' : 'text-muted hover:bg-surface hover:text-accent' }}">
+                        <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 19V5m0 14h16M8 16v-4m4 4V8m4 8v-7" />
                         </svg>
+                        <span class="flex-1 text-left">Reports</span>
+                        <svg class="h-4 w-4 shrink-0 transition-transform" :class="reportsOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9 6 6 6-6" />
+                        </svg>
+                    </button>
 
-                        <span>Reports</span>
-                    </a>
-
+                    <div x-show="reportsOpen" x-transition class="ml-3 space-y-0.5 border-l border-border py-1 pl-3">
+                        <a href="{{ route('reports.index') }}" wire:navigate class="flex items-center rounded-lg px-3 py-2 text-sm transition {{ request()->routeIs('reports.index') ? 'bg-primary-light font-semibold text-primary' : 'text-muted hover:bg-surface hover:text-accent' }}">Overview</a>
+                        <a href="{{ route('reports.sales') }}" wire:navigate class="flex items-center rounded-lg px-3 py-2 text-sm transition {{ request()->routeIs('reports.sales') ? 'bg-primary-light font-semibold text-primary' : 'text-muted hover:bg-surface hover:text-accent' }}">Sales Report</a>
+                        <a href="{{ route('reports.delivery') }}" wire:navigate class="flex items-center rounded-lg px-3 py-2 text-sm transition {{ request()->routeIs('reports.delivery') ? 'bg-primary-light font-semibold text-primary' : 'text-muted hover:bg-surface hover:text-accent' }}">Delivery Report</a>
+                        <a href="{{ route('reports.product') }}" wire:navigate class="flex items-center rounded-lg px-3 py-2 text-sm transition {{ request()->routeIs('reports.product') ? 'bg-primary-light font-semibold text-primary' : 'text-muted hover:bg-surface hover:text-accent' }}">Product Report</a>
+                        <a href="{{ route('reports.offer') }}" wire:navigate class="flex items-center rounded-lg px-3 py-2 text-sm transition {{ request()->routeIs('reports.offer') ? 'bg-primary-light font-semibold text-primary' : 'text-muted hover:bg-surface hover:text-accent' }}">Offer Report</a>
+                        <a href="{{ route('reports.customer') }}" wire:navigate class="flex items-center rounded-lg px-3 py-2 text-sm transition {{ request()->routeIs('reports.customer') ? 'bg-primary-light font-semibold text-primary' : 'text-muted hover:bg-surface hover:text-accent' }}">Customer Report</a>
+                        <a href="{{ route('reports.marketing') }}" wire:navigate class="flex items-center rounded-lg px-3 py-2 text-sm transition {{ request()->routeIs('reports.marketing') ? 'bg-primary-light font-semibold text-primary' : 'text-muted hover:bg-surface hover:text-accent' }}">Marketing Report</a>
+                        <a href="{{ route('reports.inventory') }}" wire:navigate class="flex items-center rounded-lg px-3 py-2 text-sm transition {{ request()->routeIs('reports.inventory') ? 'bg-primary-light font-semibold text-primary' : 'text-muted hover:bg-surface hover:text-accent' }}">Inventory Report</a>
+                    </div>
                 </div>
 
                 @endcan
