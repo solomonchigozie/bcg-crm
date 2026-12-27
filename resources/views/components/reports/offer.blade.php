@@ -292,22 +292,27 @@ class extends Component
 <div class="space-y-6">
 
     {{-- Header --}}
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-            <h1 class="text-2xl font-bold tracking-tight text-accent">
-                Offer Report
-            </h1>
-
-            <p class="mt-1 text-sm text-muted">
-                Analyse sales, fulfillment and delivery performance by offer.
-            </p>
+    <div class="flex flex-col gap-4 rounded-2xl border border-border bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex items-start gap-3">
+            <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-secondary-light text-secondary">
+                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7M3 7h18v5H3zM12 7v14M8 7a3 3 0 1 1 4-3 3 3 0 1 1 4 3" />
+                </svg>
+            </div>
+            <div>
+                <p class="text-xs font-bold uppercase tracking-wider text-secondary">Reports / Offer Performance</p>
+                <h1 class="mt-1 text-2xl font-bold tracking-tight text-accent">Offer Report</h1>
+                <p class="mt-1 text-sm text-muted">Analyse sales, fulfilment and delivery performance by offer.</p>
+            </div>
         </div>
 
         <a
             href="{{ route('reports.index') }}"
-            class="inline-flex items-center justify-center rounded-lg border border-border bg-white px-4 py-2 text-sm font-medium text-muted shadow-sm transition hover:bg-surface"
+            wire:navigate
+            class="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-white px-4 py-2.5 text-sm font-semibold text-accent transition hover:bg-surface"
         >
-            ← Back to Reports
+            <span aria-hidden="true">←</span>
+            Reports Overview
         </a>
     </div>
 
