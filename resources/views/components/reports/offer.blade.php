@@ -4,6 +4,7 @@ use App\Enums\OrderStatus;
 use App\Models\Offer;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Product;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Layout;
@@ -20,6 +21,7 @@ class extends Component
     public string $dateTo = '';
     public string $datePreset = 'today';
     public string $offerId = '';
+    public string $productId = '';
     public string $status = '';
     public int $perPage = 15;
 
@@ -41,6 +43,12 @@ class extends Component
 
     public function updatedDateTo(): void
     {
+        $this->resetPage();
+    }
+
+    public function updatedProductId(): void
+    {
+        $this->offerId = '';
         $this->resetPage();
     }
 
@@ -110,6 +118,10 @@ class extends Component
         return Order::query()
             ->whereBetween('created_at', [$from, $to])
             ->when(
+                $this->productId !== '',
+                fn (Builder $query) => $query->whereHas('items', fn (Builder $items) => $items->where('product_id', $this->productId))
+            )
+            ->when(
                 $this->offerId !== '',
                 fn (Builder $query) =>
                     $query->where('offer_id', $this->offerId)
@@ -126,6 +138,10 @@ class extends Component
         [$from, $to] = $this->dateRange();
 
         return OrderItem::query()
+            ->when(
+                $this->productId !== '',
+                fn (Builder $query) => $query->where('product_id', $this->productId)
+            )
             ->whereHas('order', function (Builder $query) use ($from, $to) {
                 $query->whereBetween('created_at', [$from, $to])
                     ->when(
@@ -208,6 +224,10 @@ class extends Component
         [$from, $to] = $this->dateRange();
 
         $deliveredItemsQuery = OrderItem::query()
+            ->when(
+                $this->productId !== '',
+                fn (Builder $query) => $query->where('product_id', $this->productId)
+            )
             ->whereHas('order', function (Builder $query) use ($from, $to) {
                 $query->whereBetween('created_at', [$from, $to])
                     ->where('status', OrderStatus::DELIVERED->value)
@@ -320,12 +340,19 @@ class extends Component
         */
 
         $offers = Offer::query()
+            ->when(
+                $this->productId !== '',
+                fn (Builder $query) => $query->whereHas('items', fn (Builder $items) => $items->where('product_id', $this->productId))
+            )
             ->orderBy('name')
             ->get(['id', 'name']);
+
+        $products = Product::query()->orderBy('name')->get(['id', 'name']);
 
         return $this->view([
             'orders' => $orders,
             'offers' => $offers,
+            'products' => $products,
             'offerPerformance' => $offerPerformance,
             'statusBreakdown' => $statusBreakdown,
 
@@ -386,12 +413,12 @@ class extends Component
                 </div>
                 <div>
                     <h2 class="text-sm font-bold text-accent">Report Filters</h2>
-                    <p class="mt-0.5 text-xs text-muted">Narrow down offer performance by date, offer and order status.</p>
+                    <p class="mt-0.5 text-xs text-muted">Narrow down offer performance by date, product, offer and order status.</p>
                 </div>
             </div>
         </div>
 
-        <div class="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 xl:grid-cols-5">
+        <div class="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 xl:grid-cols-6">
             <div class="sm:col-span-2 xl:col-span-1">
                 <label for="offer-date-preset" class="mb-2 block text-xs font-bold uppercase tracking-wide text-muted">Date range</label>
                 <select
@@ -431,6 +458,20 @@ class extends Component
                     >
                 </div>
             @endif
+
+            <div>
+                <label for="offer-product-filter" class="mb-2 block text-xs font-bold uppercase tracking-wide text-muted">Product</label>
+                <select
+                    id="offer-product-filter"
+                    wire:model.live="productId"
+                    class="block h-11 w-full rounded-xl border border-border bg-white px-3 text-sm font-medium text-accent shadow-sm outline-none transition hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15"
+                >
+                    <option value="">All products</option>
+                    @foreach ($products as $product)
+                        <option value="{{ $product->id }}">{{ $product->name }}</option>
+                    @endforeach
+                </select>
+            </div>
 
             <div>
                 <label for="offer-filter" class="mb-2 block text-xs font-bold uppercase tracking-wide text-muted">Offer</label>
