@@ -92,11 +92,11 @@ new
             <h2 class="text-sm font-semibold text-accent">Filter transfers</h2>
             <p class="mt-1 text-xs text-muted">Filter transfers by status and creation date.</p>
         </div>
-        <div class="grid w-full grid-cols-1 gap-3 sm:w-auto sm:grid-cols-[16rem_11rem_11rem]">
+        <div class="grid w-full grid-cols-1 gap-3 sm:w-auto sm:grid-cols-[11rem_11rem_11rem]">
             <select
                 wire:model.live="status"
                 aria-label="Filter transfers by status"
-                class="w-full rounded-xl border border-border bg-white px-4 py-3 text-sm text-accent shadow-sm outline-none transition focus:border-secondary focus:ring-4 focus:ring-secondary/10"
+                class="w-full rounded-xl border border-border bg-white px-3 py-3 text-sm text-accent shadow-sm outline-none transition focus:border-secondary focus:ring-4 focus:ring-secondary/10"
             >
                 <option value="">All Transfers</option>
                 <option value="pending">Pending</option>
