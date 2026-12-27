@@ -83,12 +83,15 @@ class OrderInventoryService
             // Release outstanding reservations without changing physical stock.
             $this->inventoryService->releaseOrderReservation($lockedOrder);
 
-            // Re-reserve against the order's current items.
-            // A supplied location restricts reservation to that location.
-            $this->inventoryService->reserveForOrder(
-                $lockedOrder,
-                $locationId,
-            );
+            // Unassigned orders must not reserve stock from arbitrary
+            // locations. Inventory is reserved only after an agent has
+            // explicitly been assigned and their location is known.
+            if ($locationId !== null) {
+                $this->inventoryService->reserveForOrder(
+                    $lockedOrder,
+                    $locationId,
+                );
+            }
         });
     }
 }
