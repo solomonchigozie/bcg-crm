@@ -95,6 +95,39 @@ new
                 $heldUnits - $reservedUnits
             );
 
+            // Inventory valuation includes stock held at every location plus
+            // quantities currently in transit. Reserved units remain part of
+            // inventory value because they are still physically owned stock.
+            $inTransitByProduct = StockTransferItem::query()
+                ->whereHas('transfer', function ($query) {
+                    $query->where('status', 'in_transit');
+                })
+                ->selectRaw('product_id, COALESCE(SUM(quantity - received_quantity), 0) as total')
+                ->groupBy('product_id')
+                ->pluck('total', 'product_id');
+
+            $productValuations = Product::query()
+                ->withSum('inventoryStocks as stock_quantity_total', 'quantity')
+                ->orderBy('name')
+                ->get()
+                ->map(function ($product) use ($inTransitByProduct) {
+                    $inTransitQuantity = (int) ($inTransitByProduct[$product->id] ?? 0);
+                    $stockQuantity = (int) ($product->stock_quantity_total ?? 0);
+                    $totalQuantity = $stockQuantity + $inTransitQuantity;
+                    $costPrice = (float) ($product->cost_price ?? 0);
+
+                    $product->valuation_quantity = $totalQuantity;
+                    $product->in_transit_quantity = $inTransitQuantity;
+                    $product->inventory_value = $totalQuantity * $costPrice;
+
+                    return $product;
+                })
+                ->filter(fn ($product) => $product->valuation_quantity > 0)
+                ->sortByDesc('inventory_value')
+                ->values();
+
+            $totalInventoryValue = $productValuations->sum('inventory_value');
+
 
             return $this->view([
                 'locations' => $locations,
@@ -109,6 +142,8 @@ new
 
                 'heldUnits' => $heldUnits,
                 'inTransitUnits' => $inTransitUnits,
+                'productValuations' => $productValuations,
+                'totalInventoryValue' => $totalInventoryValue,
             ]);
         }
     }
@@ -274,6 +309,75 @@ new
             </div>
         </div>
     @endif
+
+
+    {{-- Inventory Valuation --}}
+    <div class="overflow-hidden rounded-2xl border border-border bg-white shadow-sm">
+        <div class="flex flex-col gap-3 border-b border-border bg-white p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <div>
+                <h2 class="font-semibold text-accent">Inventory Valuation</h2>
+                <p class="mt-1 text-sm text-muted">Product-level stock value calculated using cost price, including stock in transit.</p>
+            </div>
+            <div class="rounded-xl border border-secondary/20 bg-secondary-light px-4 py-3">
+                <p class="text-xs font-semibold uppercase tracking-wide text-secondary">Total Inventory Value</p>
+                <p class="mt-1 text-xl font-bold tracking-tight text-accent">₦{{ number_format($totalInventoryValue, 2) }}</p>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-border">
+                <thead class="bg-slate-50/90">
+                    <tr>
+                        <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-muted">Product</th>
+                        <th class="px-6 py-4 text-right text-xs font-semibold uppercase tracking-wider text-muted">Total Units</th>
+                        <th class="px-6 py-4 text-right text-xs font-semibold uppercase tracking-wider text-muted">Cost Price</th>
+                        <th class="px-6 py-4 text-right text-xs font-semibold uppercase tracking-wider text-muted">Inventory Value</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-border">
+                    @forelse($productValuations as $product)
+                        <tr class="transition-colors hover:bg-slate-50/80">
+                            <td class="px-6 py-4">
+                                <p class="text-sm font-semibold text-accent">{{ $product->name }}</p>
+                                <p class="mt-0.5 text-xs text-muted">{{ $product->sku }}</p>
+                            </td>
+                            <td class="px-6 py-4 text-right text-sm font-semibold text-accent">
+                                {{ number_format($product->valuation_quantity) }}
+                                @if($product->in_transit_quantity > 0)
+                                    <p class="mt-0.5 text-xs font-normal text-muted">{{ number_format($product->in_transit_quantity) }} in transit</p>
+                                @endif
+                            </td>
+                            <td class="px-6 py-4 text-right text-sm text-muted">
+                                ₦{{ number_format((float) $product->cost_price, 2) }}
+                            </td>
+                            <td class="px-6 py-4 text-right text-sm font-bold text-accent">
+                                ₦{{ number_format($product->inventory_value, 2) }}
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="4" class="px-6 py-12 text-center text-sm text-muted">
+                                No stock available to value yet.
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+                @if($productValuations->isNotEmpty())
+                    <tfoot class="bg-slate-50/90">
+                        <tr>
+                            <td class="px-6 py-4 text-sm font-bold text-accent">Total</td>
+                            <td class="px-6 py-4 text-right text-sm font-bold text-accent">{{ number_format($productValuations->sum('valuation_quantity')) }}</td>
+                            <td class="px-6 py-4"></td>
+                            <td class="px-6 py-4 text-right text-sm font-bold text-accent">₦{{ number_format($totalInventoryValue, 2) }}</td>
+                        </tr>
+                    </tfoot>
+                @endif
+            </table>
+        </div>
+        <div class="border-t border-border bg-slate-50/70 px-5 py-3 sm:px-6">
+            <p class="text-xs text-muted">Valuation = total stock quantity × product cost price. Reserved stock is included; in-transit stock is counted once until received.</p>
+        </div>
+    </div>
 
 
     {{-- Stock --}}
