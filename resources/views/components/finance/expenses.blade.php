@@ -2,6 +2,7 @@
 
 use App\Models\FinanceCategory;
 use App\Models\FinanceTransaction;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
 use Livewire\WithPagination;
@@ -53,8 +54,8 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
             'last_month' => [$today->copy()->subMonthNoOverflow()->startOfMonth(), $today->copy()->subMonthNoOverflow()->endOfMonth()],
             'this_year' => [$today->copy()->startOfYear(), $today->copy()->endOfDay()],
             'custom' => [
-                $this->dateFrom !== '' ? now()->parse($this->dateFrom)->startOfDay() : null,
-                $this->dateTo !== '' ? now()->parse($this->dateTo)->endOfDay() : null,
+                $this->dateFrom !== '' ? Carbon::parse($this->dateFrom)->startOfDay() : null,
+                $this->dateTo !== '' ? Carbon::parse($this->dateTo)->endOfDay() : null,
             ],
             default => [$today->copy()->startOfMonth(), $today->copy()->endOfDay()],
         };
@@ -94,7 +95,7 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
         }
 
         if ($this->categoryId !== '') {
-            $query->where('finance_category_id', $this->categoryId);
+            $query->where('category_id', $this->categoryId);
         }
 
         [$startDate, $endDate] = $this->selectedDateRange();
