@@ -87,11 +87,7 @@ class extends Component
                         ->orWhere('locations.name', 'like', $search)
                         ->orWhere('locations.city', 'like', $search)
                         ->orWhere('locations.state', 'like', $search)
-                        ->orWhereHas('location.deliveryAgent', function (Builder $query) use ($search) {
-                            $query
-                                ->where('name', 'like', $search)
-                                ->orWhere('phone', 'like', $search);
-                        });
+                        ;
                 });
             });
 
@@ -110,7 +106,7 @@ class extends Component
 
         $stocks = (clone $filteredQuery)
             ->select('inventory_stocks.*')
-            ->with(['product', 'location.deliveryAgent'])
+            ->with(['product', 'location'])
             ->orderBy('locations.name')
             ->orderBy('products.name')
             ->paginate(25);
@@ -161,7 +157,7 @@ class extends Component
             <div>
                 <div class="mb-1 inline-flex items-center gap-2 rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
                     <span class="h-1.5 w-1.5 rounded-full bg-indigo-500"></span>
-                    Agent inventory
+                    Office inventory
                 </div>
                 <h1 class="text-2xl font-bold tracking-tight text-accent sm:text-3xl">Stock in Office</h1>
                 <p class="mt-1 max-w-2xl text-sm leading-6 text-muted">See stock held at your office and warehouse locations, including reserved, available and low-stock quantities.</p>
@@ -188,7 +184,7 @@ class extends Component
         <div class="rounded-2xl border border-amber-100 bg-white p-4 shadow-sm">
             <p class="text-xs font-semibold uppercase tracking-wide text-muted">Low Stock</p>
             <p class="mt-3 text-2xl font-bold tabular-nums text-amber-700">{{ number_format($lowStockCount) }}</p>
-            <p class="mt-1 text-xs text-muted">Agent-product records</p>
+            <p class="mt-1 text-xs text-muted">Office/warehouse product records</p>
         </div>
         <div class="rounded-2xl border border-red-100 bg-white p-4 shadow-sm">
             <p class="text-xs font-semibold uppercase tracking-wide text-muted">Out of Stock</p>
