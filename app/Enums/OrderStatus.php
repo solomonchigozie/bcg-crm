@@ -108,7 +108,6 @@ enum OrderStatus: string
                 self::RETURNED,
             ],
             self::OUT_FOR_DELIVERY => [
-                self::DELIVERED_NOT_REMITTED,
                 self::DELIVERED,
                 self::RESCHEDULED,
                 self::NOT_PICKING_CALLS,
@@ -116,9 +115,8 @@ enum OrderStatus: string
                 self::FAILED_DELIVERY,
                 self::RETURNED,
             ],
-            self::DELIVERED_NOT_REMITTED => [
-                self::DELIVERED,
-            ],
+            // Legacy status retained for historical records only.
+            self::DELIVERED_NOT_REMITTED => [],
             self::FAILED_DELIVERY => [
                 self::RESCHEDULED,
                 self::RETURNED,
