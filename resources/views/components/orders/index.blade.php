@@ -344,7 +344,10 @@ new
 
             return $this->view([
                 'orders' => $orders,
-                'statuses' => OrderStatus::cases(),
+                'statuses' => array_values(array_filter(
+                    OrderStatus::cases(),
+                    fn (OrderStatus $status) => $status !== OrderStatus::DELIVERED_NOT_REMITTED,
+                )),
                 'statusCounts' => $statusCounts,
                 'products' => $products,
                 'states' => $states,
@@ -714,7 +717,6 @@ new
                     'processing',
                     'assigned',
                     'out_for_delivery',
-                    'delivered_not_remitted',
                     ];
 
                     $canEditOrder = in_array($order->status, $editableStatuses, true);
