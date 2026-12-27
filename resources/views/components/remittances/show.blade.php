@@ -27,7 +27,7 @@ new
 
         public function mount(DeliveryAgent $deliveryAgent): void
         {
-            $this->authorize('delivery.view');
+            $this->authorize('remittance.view');
             $this->deliveryAgent = $deliveryAgent;
         }
 
@@ -38,7 +38,7 @@ new
 
         public function openRemittanceModal(int $orderId): void
         {
-            $this->authorize('delivery.manage');
+            $this->authorize('remittance.manage');
 
             $order = Order::query()
                 ->whereKey($orderId)
@@ -63,7 +63,7 @@ new
 
         public function confirmRemittance(): void
         {
-            $this->authorize('delivery.manage');
+            $this->authorize('remittance.manage');
 
             $validated = $this->validate([
                 'deliveryFee' => ['required', 'numeric', 'min:0', 'max:999999999.99'],
@@ -212,7 +212,9 @@ new
                         <th class="px-5 py-3 text-right font-semibold">Order Amount</th>
                         <th class="px-5 py-3 text-right font-semibold">Delivery Fee</th>
                         <th class="px-5 py-3 text-right font-semibold">To Remit</th>
-                        <th class="px-5 py-3 text-right font-semibold">Action</th>
+                        @can('remittance.manage')
+                            <th class="px-5 py-3 text-right font-semibold">Action</th>
+                            @endcan
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-border">
@@ -229,6 +231,7 @@ new
                             <td class="px-5 py-4 text-right font-medium text-accent">₦{{ number_format((float) $order->total_amount, 2) }}</td>
                             <td class="px-5 py-4 text-right text-accent">₦{{ number_format((float) $order->delivery_fee, 2) }}</td>
                             <td class="px-5 py-4 text-right font-bold text-accent">₦{{ number_format((float) $order->total_amount - (float) $order->delivery_fee, 2) }}</td>
+                            @can('remittance.manage')
                             <td class="px-5 py-4 text-right">
                                 <button
                                     type="button"
@@ -237,10 +240,11 @@ new
                                     class="rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-primary-dark disabled:opacity-50"
                                 >Mark as Remitted</button>
                             </td>
+                            @endcan
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="px-5 py-12 text-center">
+                            <td colspan="{{ auth()->user()->can('remittance.manage') ? 6 : 5 }}" class="px-5 py-12 text-center">
                                 <p class="font-semibold text-accent">No pending orders</p>
                                 <p class="mt-1 text-sm text-muted">All delivered orders assigned to this agent have been reconciled.</p>
                             </td>
