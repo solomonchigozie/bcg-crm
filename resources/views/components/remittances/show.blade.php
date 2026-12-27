@@ -78,14 +78,14 @@ new
                         ->firstOrFail();
 
                     if ($order->status !== OrderStatus::DELIVERED->value) {
-                        throw new \\DomainException('Only delivered orders can be marked as remitted.');
+                        throw new \DomainException('Only delivered orders can be marked as remitted.');
                     }
 
                     if ($order->remittance_status !== 'pending') {
-                        throw new \\DomainException('This order has already been reconciled.');
+                        throw new \DomainException('This order has already been reconciled.');
                     }
 
-                    app(\\App\\Services\\OrderDeliveryFeeService::class)->save(
+                    app(\App\Services\OrderDeliveryFeeService::class)->save(
                         $order,
                         (float) $validated['deliveryFee'],
                         auth()->id()
@@ -97,7 +97,7 @@ new
                     );
 
                     if ($remittance < 0) {
-                        throw new \\DomainException(
+                        throw new \DomainException(
                             'The delivery fee cannot be greater than the order amount.'
                         );
                     }
@@ -112,9 +112,9 @@ new
 
                 $this->closeRemittanceModal();
                 session()->flash('success', 'Delivery fee saved and remittance confirmed successfully.');
-            } catch (\\DomainException $e) {
+            } catch (\DomainException $e) {
                 $this->addError('deliveryFee', $e->getMessage());
-            } catch (\\Throwable $e) {
+            } catch (\Throwable $e) {
                 report($e);
                 $this->addError('deliveryFee', 'The remittance could not be confirmed. Please try again.');
             }
