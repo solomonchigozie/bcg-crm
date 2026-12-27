@@ -19,6 +19,12 @@ new
 
         public string $search = '';
 
+        public ?int $selectedOrderId = null;
+
+        public string $deliveryFee = '0';
+
+        public bool $showRemittanceModal = false;
+
         public function mount(DeliveryAgent $deliveryAgent): void
         {
             $this->authorize('delivery.view');
@@ -30,32 +36,70 @@ new
             $this->resetPage();
         }
 
-        public function markAsRemitted(int $orderId): void
+        public function openRemittanceModal(int $orderId): void
         {
             $this->authorize('delivery.manage');
 
+            $order = Order::query()
+                ->whereKey($orderId)
+                ->where('delivery_agent_id', $this->deliveryAgent->id)
+                ->where('status', OrderStatus::DELIVERED->value)
+                ->where('remittance_status', 'pending')
+                ->firstOrFail();
+
+            $this->selectedOrderId = $order->id;
+            $this->deliveryFee = (string) ((float) ($order->delivery_fee ?? 0));
+            $this->resetErrorBag();
+            $this->showRemittanceModal = true;
+        }
+
+        public function closeRemittanceModal(): void
+        {
+            $this->showRemittanceModal = false;
+            $this->selectedOrderId = null;
+            $this->deliveryFee = '0';
+            $this->resetErrorBag();
+        }
+
+        public function confirmRemittance(): void
+        {
+            $this->authorize('delivery.manage');
+
+            $validated = $this->validate([
+                'deliveryFee' => ['required', 'numeric', 'min:0', 'max:999999999.99'],
+            ]);
+
             try {
-                DB::transaction(function () use ($orderId) {
+                DB::transaction(function () use ($validated) {
                     $order = Order::query()
-                        ->whereKey($orderId)
+                        ->whereKey($this->selectedOrderId)
                         ->where('delivery_agent_id', $this->deliveryAgent->id)
                         ->lockForUpdate()
                         ->firstOrFail();
 
                     if ($order->status !== OrderStatus::DELIVERED->value) {
-                        throw new \DomainException('Only delivered orders can be marked as remitted.');
+                        throw new \\DomainException('Only delivered orders can be marked as remitted.');
                     }
 
                     if ($order->remittance_status !== 'pending') {
-                        throw new \DomainException('This order has already been reconciled.');
+                        throw new \\DomainException('This order has already been reconciled.');
                     }
 
-                    $orderAmount = round((float) $order->total_amount, 2);
-                    $deliveryFee = round((float) $order->delivery_fee, 2);
-                    $remittance = round($orderAmount - $deliveryFee, 2);
+                    app(\\App\\Services\\OrderDeliveryFeeService::class)->save(
+                        $order,
+                        (float) $validated['deliveryFee'],
+                        auth()->id()
+                    );
+
+                    $remittance = round(
+                        (float) $order->total_amount - (float) $order->delivery_fee,
+                        2
+                    );
 
                     if ($remittance < 0) {
-                        throw new \DomainException('The delivery fee cannot be greater than the order amount.');
+                        throw new \\DomainException(
+                            'The delivery fee cannot be greater than the order amount.'
+                        );
                     }
 
                     $order->forceFill([
@@ -66,12 +110,13 @@ new
                     ])->save();
                 });
 
-                session()->flash('success', 'Order marked as remitted successfully.');
-            } catch (\DomainException $e) {
-                $this->addError('remittance', $e->getMessage());
-            } catch (\Throwable $e) {
+                $this->closeRemittanceModal();
+                session()->flash('success', 'Delivery fee saved and remittance confirmed successfully.');
+            } catch (\\DomainException $e) {
+                $this->addError('deliveryFee', $e->getMessage());
+            } catch (\\Throwable $e) {
                 report($e);
-                $this->addError('remittance', 'The remittance could not be confirmed. Please try again.');
+                $this->addError('deliveryFee', 'The remittance could not be confirmed. Please try again.');
             }
         }
 
@@ -102,9 +147,14 @@ new
                 ->where('remittance_status', 'pending')
                 ->sum(DB::raw('total_amount - delivery_fee'));
 
+            $selectedOrder = $this->selectedOrderId
+                ? Order::query()->with('customer')->find($this->selectedOrderId)
+                : null;
+
             return $this->view([
                 'orders' => $orders,
                 'pendingTotal' => $pendingTotal,
+                'selectedOrder' => $selectedOrder,
             ]);
         }
     };
@@ -114,14 +164,14 @@ new
     <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
             <div class="text-sm text-muted">
-                <a href="{{ route('remittances.index') }}" wire:navigate class="hover:text-primary">Agent Remittances</a>
+                <a href="{{ route('remittances.index') }}" wire:navigate class="hover:text-primary">Remittance</a>
                 <span class="mx-1">/</span>
                 <span class="text-accent">{{ $deliveryAgent->name }}</span>
             </div>
             <h1 class="mt-2 text-2xl font-bold tracking-tight text-accent">{{ $deliveryAgent->name }}</h1>
             <p class="mt-1 text-sm text-muted">Review delivered orders and confirm the amount handed over by this agent.</p>
         </div>
-        <a href="{{ route('remittances.index') }}" wire:navigate class="rounded-xl border border-border bg-white px-4 py-2.5 text-sm font-semibold text-accent hover:bg-surface">Back to agents</a>
+        <a href="{{ route('remittances.index') }}" wire:navigate class="rounded-xl border border-border bg-white px-4 py-2.5 text-sm font-semibold text-accent hover:bg-surface">Back to remittances</a>
     </div>
 
     @if (session('success'))
@@ -142,7 +192,7 @@ new
             <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <h2 class="font-bold text-accent">Pending delivered orders</h2>
-                    <p class="mt-1 text-sm text-muted">The remittance is the order amount less the delivery fee.</p>
+                    <p class="mt-1 text-sm text-muted">Enter or confirm the delivery fee when reconciling each order.</p>
                 </div>
                 <input
                     type="search"
@@ -182,8 +232,7 @@ new
                             <td class="px-5 py-4 text-right">
                                 <button
                                     type="button"
-                                    wire:click="markAsRemitted({{ $order->id }})"
-                                    wire:confirm="Confirm that {{ $order->order_number }} has been fully remitted?"
+                                    wire:click="openRemittanceModal({{ $order->id }})"
                                     wire:loading.attr="disabled"
                                     class="rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-primary-dark disabled:opacity-50"
                                 >Mark as Remitted</button>
@@ -205,4 +254,63 @@ new
             <div class="border-t border-border px-5 py-4">{{ $orders->links() }}</div>
         @endif
     </div>
+
+    @if ($showRemittanceModal && $selectedOrder)
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" wire:keydown.escape="closeRemittanceModal">
+            <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl" @click.stop>
+                <div class="flex items-start justify-between gap-4">
+                    <div>
+                        <h2 class="text-lg font-bold text-accent">Confirm remittance</h2>
+                        <p class="mt-1 text-sm text-muted">Order {{ $selectedOrder->order_number }}</p>
+                    </div>
+                    <button type="button" wire:click="closeRemittanceModal" class="rounded-lg px-2 py-1 text-xl text-muted hover:bg-surface" aria-label="Close">×</button>
+                </div>
+
+                <div class="mt-5 rounded-xl bg-surface p-4">
+                    <div class="flex justify-between gap-3 text-sm">
+                        <span class="text-muted">Order amount</span>
+                        <span class="font-semibold text-accent">₦{{ number_format((float) $selectedOrder->total_amount, 2) }}</span>
+                    </div>
+                    <div class="mt-2 flex justify-between gap-3 text-sm">
+                        <span class="text-muted">Delivery fee</span>
+                        <span class="font-semibold text-accent">₦{{ number_format((float) $deliveryFee, 2) }}</span>
+                    </div>
+                    <div class="mt-3 border-t border-border pt-3 text-sm">
+                        <p class="text-muted">Estimated amount to remit</p>
+                        <p class="mt-1 text-xl font-bold text-accent">₦{{ number_format(max(0, (float) $selectedOrder->total_amount - (float) $deliveryFee), 2) }}</p>
+                    </div>
+                </div>
+
+                <div class="mt-5">
+                    <label for="remittanceDeliveryFee" class="mb-2 block text-sm font-semibold text-accent">Delivery fee (₦)</label>
+                    <input
+                        id="remittanceDeliveryFee"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        wire:model.live="deliveryFee"
+                        class="w-full rounded-xl border border-border px-3 py-3 text-sm text-accent outline-none focus:border-primary focus:ring-2 focus:ring-primary-light"
+                        placeholder="Enter delivery fee or 0"
+                    />
+                    <p class="mt-1.5 text-xs text-muted">Enter 0 if no delivery fee was charged. Saving a fee also updates the linked Delivery expense.</p>
+                    @error('deliveryFee')
+                        <p class="mt-2 text-sm font-medium text-red-600">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                    <button type="button" wire:click="closeRemittanceModal" class="rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-accent hover:bg-surface">Cancel</button>
+                    <button
+                        type="button"
+                        wire:click="confirmRemittance"
+                        wire:loading.attr="disabled"
+                        class="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-dark disabled:opacity-50"
+                    >
+                        <span wire:loading.remove wire:target="confirmRemittance">Confirm remittance</span>
+                        <span wire:loading wire:target="confirmRemittance">Saving...</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    @endif
 </div>
