@@ -1,11 +1,11 @@
 <?php
 
-use App\\Models\\DeliveryAgent;
-use App\\Models\\Order;
-use Illuminate\\Database\\Eloquent\\Builder;
-use Illuminate\\Support\\Facades\\DB;
-use Livewire\\Attributes\\Layout;
-use Livewire\\Component;
+use App\Models\DeliveryAgent;
+use App\Models\Order;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
+use Livewire\Attributes\Layout;
+use Livewire\Component;
 
 new
     #[Layout('components.layouts.app')]
