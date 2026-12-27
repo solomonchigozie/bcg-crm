@@ -405,7 +405,7 @@ new
                     }
 
                     if ($order->remitted_at !== null) {
-                        throw new \\DomainException(
+                        throw new \DomainException(
                             'The delivery fee cannot be changed after this order has been marked as remitted.'
                         );
                     }
@@ -413,7 +413,7 @@ new
                     $amount = round((float) $validated['deliveryFee'], 2);
 
                     if ($amount > (float) $order->total_amount) {
-                        throw new \\DomainException(
+                        throw new \DomainException(
                             'The delivery fee cannot be greater than the order amount.'
                         );
                     }
@@ -887,7 +887,7 @@ default => 'bg-gray-100 text-gray-600',
                             <p class="text-base font-semibold text-muted">WhatsApp</p>
                             @if ($order->whatsapp_number)
                                 @php
-                                    $whatsappPhone = preg_replace('/\\D/', '', $order->whatsapp_number);
+                                    $whatsappPhone = preg_replace('/\D/', '', $order->whatsapp_number);
                                     if (str_starts_with($whatsappPhone, '0')) { $whatsappPhone = '234' . substr($whatsappPhone, 1); }
                                 @endphp
                                 <a href="https://wa.me/{{ $whatsappPhone }}" target="_blank" rel="noopener noreferrer" class="mt-1 inline-flex items-center gap-1 break-words text-base font-medium text-green-700 hover:underline">{{ $order->whatsapp_number }} <span aria-hidden="true">↗</span></a>
