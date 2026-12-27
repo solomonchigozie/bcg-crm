@@ -294,59 +294,63 @@ class extends Component
     {{-- Header --}}
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-            <h1 class="text-2xl font-bold tracking-tight text-gray-900">
+            <h1 class="text-2xl font-bold tracking-tight text-accent">
                 Offer Report
             </h1>
 
-            <p class="mt-1 text-sm text-gray-500">
+            <p class="mt-1 text-sm text-muted">
                 Analyse sales, fulfillment and delivery performance by offer.
             </p>
         </div>
 
         <a
             href="{{ route('reports.index') }}"
-            class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm transition hover:bg-gray-50"
+            class="inline-flex items-center justify-center rounded-lg border border-border bg-white px-4 py-2 text-sm font-medium text-muted shadow-sm transition hover:bg-surface"
         >
             ← Back to Reports
         </a>
     </div>
 
     {{-- Filters --}}
-    <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+    <div class="rounded-2xl border border-border bg-white p-5 shadow-sm">
+        <div class="mb-4">
+            <h2 class="text-sm font-bold text-accent">Report Filters</h2>
+            <p class="mt-1 text-xs text-muted">Choose a period, offer or order status to refine the report.</p>
+        </div>
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
 
             <div>
-                <label class="mb-1.5 block text-sm font-medium text-gray-700">
+                <label class="mb-1.5 block text-sm font-medium text-muted">
                     From
                 </label>
 
                 <input
                     type="date"
                     wire:model.live="dateFrom"
-                    class="block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                    class="block w-full rounded-lg border-border text-sm shadow-sm focus:border-primary focus:ring-primary"
                 >
             </div>
 
             <div>
-                <label class="mb-1.5 block text-sm font-medium text-gray-700">
+                <label class="mb-1.5 block text-sm font-medium text-muted">
                     To
                 </label>
 
                 <input
                     type="date"
                     wire:model.live="dateTo"
-                    class="block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                    class="block w-full rounded-lg border-border text-sm shadow-sm focus:border-primary focus:ring-primary"
                 >
             </div>
 
             <div>
-                <label class="mb-1.5 block text-sm font-medium text-gray-700">
+                <label class="mb-1.5 block text-sm font-medium text-muted">
                     Offer
                 </label>
 
                 <select
                     wire:model.live="offerId"
-                    class="block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                    class="block w-full rounded-lg border-border text-sm shadow-sm focus:border-primary focus:ring-primary"
                 >
                     <option value="">All Offers</option>
 
@@ -359,13 +363,13 @@ class extends Component
             </div>
 
             <div>
-                <label class="mb-1.5 block text-sm font-medium text-gray-700">
+                <label class="mb-1.5 block text-sm font-medium text-muted">
                     Order Status
                 </label>
 
                 <select
                     wire:model.live="status"
-                    class="block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                    class="block w-full rounded-lg border-border text-sm shadow-sm focus:border-primary focus:ring-primary"
                 >
                     <option value="">All Statuses</option>
 
@@ -378,13 +382,13 @@ class extends Component
             </div>
 
             <div>
-                <label class="mb-1.5 block text-sm font-medium text-gray-700">
+                <label class="mb-1.5 block text-sm font-medium text-muted">
                     Per Page
                 </label>
 
                 <select
                     wire:model.live="perPage"
-                    class="block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                    class="block w-full rounded-lg border-border text-sm shadow-sm focus:border-primary focus:ring-primary"
                 >
                     <option value="15">15</option>
                     <option value="25">25</option>
@@ -399,30 +403,30 @@ class extends Component
     {{-- KPI Cards --}}
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
 
-        <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-            <p class="text-sm font-medium text-gray-500">Total Orders</p>
-            <p class="mt-2 text-2xl font-bold text-gray-900">
+        <div class="rounded-2xl border border-border bg-white p-5 shadow-sm">
+            <p class="text-sm font-medium text-muted">Total Orders</p>
+            <p class="mt-2 text-2xl font-bold text-accent">
                 {{ number_format($totalOrders) }}
             </p>
         </div>
 
-        <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-            <p class="text-sm font-medium text-gray-500">Delivered Orders</p>
-            <p class="mt-2 text-2xl font-bold text-gray-900">
+        <div class="rounded-2xl border border-border bg-white p-5 shadow-sm">
+            <p class="text-sm font-medium text-muted">Delivered Orders</p>
+            <p class="mt-2 text-2xl font-bold text-accent">
                 {{ number_format($deliveredOrders) }}
             </p>
         </div>
 
-        <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-            <p class="text-sm font-medium text-gray-500">Delivered Revenue</p>
-            <p class="mt-2 text-2xl font-bold text-gray-900">
+        <div class="rounded-2xl border border-border bg-white p-5 shadow-sm">
+            <p class="text-sm font-medium text-muted">Delivered Revenue</p>
+            <p class="mt-2 text-2xl font-bold text-accent">
                 ₦{{ number_format($totalRevenue, 2) }}
             </p>
         </div>
 
-        <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-            <p class="text-sm font-medium text-gray-500">Average Order Value</p>
-            <p class="mt-2 text-2xl font-bold text-gray-900">
+        <div class="rounded-2xl border border-border bg-white p-5 shadow-sm">
+            <p class="text-sm font-medium text-muted">Average Order Value</p>
+            <p class="mt-2 text-2xl font-bold text-accent">
                 ₦{{ number_format($averageOrderValue, 2) }}
             </p>
         </div>
@@ -432,38 +436,38 @@ class extends Component
     {{-- Fulfillment Summary --}}
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
 
-        <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-            <p class="text-sm font-medium text-gray-500">Paid Units</p>
+        <div class="rounded-2xl border border-border bg-white p-5 shadow-sm">
+            <p class="text-sm font-medium text-muted">Paid Units</p>
 
-            <p class="mt-2 text-2xl font-bold text-gray-900">
+            <p class="mt-2 text-2xl font-bold text-accent">
                 {{ number_format($paidUnits) }}
             </p>
 
-            <p class="mt-1 text-xs text-gray-500">
+            <p class="mt-1 text-xs text-muted">
                 Delivered: {{ number_format($deliveredPaidUnits) }}
             </p>
         </div>
 
-        <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-            <p class="text-sm font-medium text-gray-500">Gift Units</p>
+        <div class="rounded-2xl border border-border bg-white p-5 shadow-sm">
+            <p class="text-sm font-medium text-muted">Gift Units</p>
 
-            <p class="mt-2 text-2xl font-bold text-gray-900">
+            <p class="mt-2 text-2xl font-bold text-accent">
                 {{ number_format($giftUnits) }}
             </p>
 
-            <p class="mt-1 text-xs text-gray-500">
+            <p class="mt-1 text-xs text-muted">
                 Delivered: {{ number_format($deliveredGiftUnits) }}
             </p>
         </div>
 
-        <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-            <p class="text-sm font-medium text-gray-500">Fulfillment Units</p>
+        <div class="rounded-2xl border border-border bg-white p-5 shadow-sm">
+            <p class="text-sm font-medium text-muted">Fulfillment Units</p>
 
-            <p class="mt-2 text-2xl font-bold text-gray-900">
+            <p class="mt-2 text-2xl font-bold text-accent">
                 {{ number_format($totalFulfillmentUnits) }}
             </p>
 
-            <p class="mt-1 text-xs text-gray-500">
+            <p class="mt-1 text-xs text-muted">
                 Delivered: {{ number_format($deliveredFulfillmentUnits) }}
             </p>
         </div>
@@ -473,32 +477,32 @@ class extends Component
     {{-- Secondary Metrics --}}
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
 
-        <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-            <p class="text-sm font-medium text-gray-500">
+        <div class="rounded-2xl border border-border bg-white p-5 shadow-sm">
+            <p class="text-sm font-medium text-muted">
                 Failed Deliveries
             </p>
 
-            <p class="mt-2 text-2xl font-bold text-gray-900">
+            <p class="mt-2 text-2xl font-bold text-accent">
                 {{ number_format($failedOrders) }}
             </p>
         </div>
 
-        <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-            <p class="text-sm font-medium text-gray-500">
+        <div class="rounded-2xl border border-border bg-white p-5 shadow-sm">
+            <p class="text-sm font-medium text-muted">
                 Returned Orders
             </p>
 
-            <p class="mt-2 text-2xl font-bold text-gray-900">
+            <p class="mt-2 text-2xl font-bold text-accent">
                 {{ number_format($returnedOrders) }}
             </p>
         </div>
 
-        <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-            <p class="text-sm font-medium text-gray-500">
+        <div class="rounded-2xl border border-border bg-white p-5 shadow-sm">
+            <p class="text-sm font-medium text-muted">
                 Delivered Fulfillment
             </p>
 
-            <p class="mt-2 text-2xl font-bold text-gray-900">
+            <p class="mt-2 text-2xl font-bold text-accent">
                 {{ number_format($deliveredFulfillmentUnits) }}
             </p>
         </div>
@@ -506,49 +510,49 @@ class extends Component
     </div>
 
     {{-- Offer Performance --}}
-    <div class="rounded-xl border border-gray-200 bg-white shadow-sm">
+    <div class="rounded-2xl border border-border bg-white shadow-sm">
 
-        <div class="border-b border-gray-200 px-5 py-4">
-            <h2 class="text-base font-semibold text-gray-900">
+        <div class="border-b border-border px-5 py-4">
+            <h2 class="text-base font-semibold text-accent">
                 Offer Performance
             </h2>
 
-            <p class="mt-1 text-sm text-gray-500">
+            <p class="mt-1 text-sm text-muted">
                 Performance of each offer within the selected period.
             </p>
         </div>
 
         <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-gray-200">
-                <thead class="bg-gray-50">
+            <table class="min-w-full divide-y divide-border">
+                <thead class="bg-surface">
                     <tr>
-                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
+                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted">
                             Offer
                         </th>
 
-                        <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-gray-500">
+                        <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-muted">
                             Orders
                         </th>
 
-                        <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-gray-500">
+                        <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-muted">
                             Delivered
                         </th>
 
-                        <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-gray-500">
+                        <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-muted">
                             Delivery Rate
                         </th>
 
-                        <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-gray-500">
+                        <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-muted">
                             Revenue
                         </th>
 
-                        <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-gray-500">
+                        <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-muted">
                             Avg. Order
                         </th>
                     </tr>
                 </thead>
 
-                <tbody class="divide-y divide-gray-200 bg-white">
+                <tbody class="divide-y divide-border bg-white">
 
                     @forelse ($offerPerformance as $offer)
                         @php
@@ -561,37 +565,37 @@ class extends Component
                                 : 0;
                         @endphp
 
-                        <tr class="hover:bg-gray-50">
+                        <tr class="hover:bg-surface">
 
                             <td class="whitespace-nowrap px-5 py-4">
-                                <div class="font-medium text-gray-900">
+                                <div class="font-medium text-accent">
                                     {{ $offer->name }}
                                 </div>
 
                                 @if ($offer->selling_price)
-                                    <div class="mt-0.5 text-xs text-gray-500">
+                                    <div class="mt-0.5 text-xs text-muted">
                                         ₦{{ number_format($offer->selling_price, 2) }}
                                     </div>
                                 @endif
                             </td>
 
-                            <td class="whitespace-nowrap px-5 py-4 text-right text-sm text-gray-700">
+                            <td class="whitespace-nowrap px-5 py-4 text-right text-sm text-muted">
                                 {{ number_format($offer->order_count) }}
                             </td>
 
-                            <td class="whitespace-nowrap px-5 py-4 text-right text-sm text-gray-700">
+                            <td class="whitespace-nowrap px-5 py-4 text-right text-sm text-muted">
                                 {{ number_format($offer->delivered_order_count) }}
                             </td>
 
-                            <td class="whitespace-nowrap px-5 py-4 text-right text-sm font-medium text-gray-700">
+                            <td class="whitespace-nowrap px-5 py-4 text-right text-sm font-medium text-muted">
                                 {{ number_format($deliveryRate, 1) }}%
                             </td>
 
-                            <td class="whitespace-nowrap px-5 py-4 text-right text-sm font-medium text-gray-900">
+                            <td class="whitespace-nowrap px-5 py-4 text-right text-sm font-medium text-accent">
                                 ₦{{ number_format($offer->revenue ?? 0, 2) }}
                             </td>
 
-                            <td class="whitespace-nowrap px-5 py-4 text-right text-sm text-gray-700">
+                            <td class="whitespace-nowrap px-5 py-4 text-right text-sm text-muted">
                                 ₦{{ number_format($averageOfferOrder, 2) }}
                             </td>
 
@@ -599,7 +603,7 @@ class extends Component
 
                     @empty
                         <tr>
-                            <td colspan="6" class="px-5 py-10 text-center text-sm text-gray-500">
+                            <td colspan="6" class="px-5 py-10 text-center text-sm text-muted">
                                 No offer data found for the selected filters.
                             </td>
                         </tr>
@@ -611,34 +615,34 @@ class extends Component
     </div>
 
     {{-- Status Breakdown --}}
-    <div class="rounded-xl border border-gray-200 bg-white shadow-sm">
+    <div class="rounded-2xl border border-border bg-white shadow-sm">
 
-        <div class="border-b border-gray-200 px-5 py-4">
-            <h2 class="text-base font-semibold text-gray-900">
+        <div class="border-b border-border px-5 py-4">
+            <h2 class="text-base font-semibold text-accent">
                 Order Status Breakdown
             </h2>
 
-            <p class="mt-1 text-sm text-gray-500">
+            <p class="mt-1 text-sm text-muted">
                 Orders grouped by their current status.
             </p>
         </div>
 
-        <div class="divide-y divide-gray-100">
+        <div class="divide-y divide-border">
 
             @forelse ($statusBreakdown as $row)
                 <div class="flex items-center justify-between px-5 py-4">
 
-                    <span class="text-sm font-medium text-gray-700">
+                    <span class="text-sm font-medium text-muted">
                         {{ str_replace('_', ' ', ucfirst($row->status)) }}
                     </span>
 
-                    <span class="rounded-full bg-gray-100 px-3 py-1 text-sm font-semibold text-gray-700">
+                    <span class="rounded-full bg-surface px-3 py-1 text-sm font-semibold text-muted">
                         {{ number_format($row->total) }}
                     </span>
 
                 </div>
             @empty
-                <div class="px-5 py-8 text-center text-sm text-gray-500">
+                <div class="px-5 py-8 text-center text-sm text-muted">
                     No status data found.
                 </div>
             @endforelse
@@ -647,22 +651,22 @@ class extends Component
     </div>
 
     {{-- Orders --}}
-    <div class="rounded-xl border border-gray-200 bg-white shadow-sm">
+    <div class="rounded-2xl border border-border bg-white shadow-sm">
 
-        <div class="border-b border-gray-200 px-5 py-4">
+        <div class="border-b border-border px-5 py-4">
             <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
 
                 <div>
-                    <h2 class="text-base font-semibold text-gray-900">
+                    <h2 class="text-base font-semibold text-accent">
                         Offer Orders
                     </h2>
 
-                    <p class="text-sm text-gray-500">
+                    <p class="text-sm text-muted">
                         Orders matching the selected filters.
                     </p>
                 </div>
 
-                <span class="text-sm text-gray-500">
+                <span class="text-sm text-muted">
                     {{ number_format($orders->total()) }} results
                 </span>
 
@@ -671,43 +675,43 @@ class extends Component
 
         <div class="overflow-x-auto">
 
-            <table class="min-w-full divide-y divide-gray-200">
+            <table class="min-w-full divide-y divide-border">
 
-                <thead class="bg-gray-50">
+                <thead class="bg-surface">
                     <tr>
 
-                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
+                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted">
                             Order
                         </th>
 
-                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
+                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted">
                             Customer
                         </th>
 
-                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
+                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted">
                             Offer
                         </th>
 
-                        <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-gray-500">
+                        <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-muted">
                             Amount
                         </th>
 
-                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
+                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted">
                             Status
                         </th>
 
-                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">
+                        <th class="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted">
                             Date
                         </th>
 
-                        <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-gray-500">
+                        <th class="px-5 py-3 text-right text-xs font-semibold uppercase tracking-wider text-muted">
                             Action
                         </th>
 
                     </tr>
                 </thead>
 
-                <tbody class="divide-y divide-gray-200 bg-white">
+                <tbody class="divide-y divide-border bg-white">
 
                     @forelse ($orders as $order)
 
@@ -717,41 +721,41 @@ class extends Component
                                 : $order->status;
                         @endphp
 
-                        <tr class="hover:bg-gray-50">
+                        <tr class="hover:bg-surface">
 
                             <td class="whitespace-nowrap px-5 py-4">
-                                <div class="font-medium text-gray-900">
+                                <div class="font-medium text-accent">
                                     {{ $order->order_number }}
                                 </div>
                             </td>
 
                             <td class="whitespace-nowrap px-5 py-4">
-                                <div class="text-sm font-medium text-gray-900">
+                                <div class="text-sm font-medium text-accent">
                                     {{ $order->customer?->name ?? '—' }}
                                 </div>
 
-                                <div class="text-xs text-gray-500">
+                                <div class="text-xs text-muted">
                                     {{ $order->customer?->phone ?? '—' }}
                                 </div>
                             </td>
 
-                            <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-700">
+                            <td class="whitespace-nowrap px-5 py-4 text-sm text-muted">
                                 {{ $order->offer?->name ?? '—' }}
                             </td>
 
-                            <td class="whitespace-nowrap px-5 py-4 text-right text-sm font-medium text-gray-900">
+                            <td class="whitespace-nowrap px-5 py-4 text-right text-sm font-medium text-accent">
                                 ₦{{ number_format($order->total_amount ?? 0, 2) }}
                             </td>
 
                             <td class="whitespace-nowrap px-5 py-4">
 
-                                <span class="inline-flex rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-700">
+                                <span class="inline-flex rounded-full bg-surface px-2.5 py-1 text-xs font-semibold text-muted">
                                     {{ str_replace('_', ' ', ucfirst($statusValue)) }}
                                 </span>
 
                             </td>
 
-                            <td class="whitespace-nowrap px-5 py-4 text-sm text-gray-500">
+                            <td class="whitespace-nowrap px-5 py-4 text-sm text-muted">
                                 {{ $order->created_at?->format('d M Y, h:i A') }}
                             </td>
 
@@ -759,7 +763,7 @@ class extends Component
 
                                 <a
                                     href="{{ route('orders.show', $order) }}"
-                                    class="text-sm font-medium text-indigo-600 hover:text-indigo-800"
+                                    class="text-sm font-medium text-primary hover:text-primary-dark"
                                 >
                                     View
                                 </a>
@@ -771,7 +775,7 @@ class extends Component
                     @empty
 
                         <tr>
-                            <td colspan="7" class="px-5 py-10 text-center text-sm text-gray-500">
+                            <td colspan="7" class="px-5 py-10 text-center text-sm text-muted">
                                 No orders found for the selected filters.
                             </td>
                         </tr>
@@ -785,7 +789,7 @@ class extends Component
         </div>
 
         @if ($orders->hasPages())
-            <div class="border-t border-gray-200 px-5 py-4">
+            <div class="border-t border-border px-5 py-4">
                 {{ $orders->links() }}
             </div>
         @endif
