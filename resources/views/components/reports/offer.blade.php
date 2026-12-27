@@ -18,6 +18,7 @@ class extends Component
 
     public string $dateFrom = '';
     public string $dateTo = '';
+    public string $datePreset = 'this_month';
     public string $offerId = '';
     public string $status = '';
     public int $perPage = 15;
@@ -26,6 +27,11 @@ class extends Component
     {
         $this->dateFrom = now()->startOfMonth()->format('Y-m-d');
         $this->dateTo = now()->format('Y-m-d');
+    }
+
+    public function updatedDatePreset(): void
+    {
+        $this->resetPage();
     }
 
     public function updatedDateFrom(): void
@@ -55,10 +61,42 @@ class extends Component
 
     private function dateRange(): array
     {
-        return [
-            Carbon::parse($this->dateFrom)->startOfDay(),
-            Carbon::parse($this->dateTo)->endOfDay(),
-        ];
+        $today = Carbon::today();
+
+        return match ($this->datePreset) {
+            'yesterday' => [
+                Carbon::yesterday()->startOfDay(),
+                Carbon::yesterday()->endOfDay(),
+            ],
+            'last_7_days' => [
+                $today->copy()->subDays(6)->startOfDay(),
+                $today->copy()->endOfDay(),
+            ],
+            'last_30_days' => [
+                $today->copy()->subDays(29)->startOfDay(),
+                $today->copy()->endOfDay(),
+            ],
+            'this_month' => [
+                $today->copy()->startOfMonth(),
+                $today->copy()->endOfDay(),
+            ],
+            'last_month' => [
+                $today->copy()->subMonthNoOverflow()->startOfMonth(),
+                $today->copy()->subMonthNoOverflow()->endOfMonth(),
+            ],
+            'this_year' => [
+                $today->copy()->startOfYear(),
+                $today->copy()->endOfDay(),
+            ],
+            'custom' => [
+                Carbon::parse($this->dateFrom)->startOfDay(),
+                Carbon::parse($this->dateTo)->endOfDay(),
+            ],
+            default => [
+                $today->copy()->startOfMonth(),
+                $today->copy()->endOfDay(),
+            ],
+        };
     }
 
     private function baseOrderQuery(): Builder
@@ -317,91 +355,102 @@ class extends Component
     </div>
 
     {{-- Filters --}}
-    <div class="rounded-2xl border border-border bg-white p-5 shadow-sm">
-        <div class="mb-4">
-            <h2 class="text-sm font-bold text-accent">Report Filters</h2>
-            <p class="mt-1 text-xs text-muted">Choose a period, offer or order status to refine the report.</p>
+    <div class="overflow-hidden rounded-2xl border border-border bg-white shadow-sm">
+        <div class="border-b border-border bg-surface/70 px-5 py-4">
+            <div class="flex items-center gap-3">
+                <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-primary-light text-primary">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 5h16M7 12h10m-7 7h4" />
+                    </svg>
+                </div>
+                <div>
+                    <h2 class="text-sm font-bold text-accent">Report Filters</h2>
+                    <p class="mt-0.5 text-xs text-muted">Narrow down offer performance by date, offer and order status.</p>
+                </div>
+            </div>
         </div>
-        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
 
-            <div>
-                <label class="mb-1.5 block text-sm font-medium text-muted">
-                    From
-                </label>
-
-                <input
-                    type="date"
-                    wire:model.live="dateFrom"
-                    class="block w-full rounded-lg border-border text-sm shadow-sm focus:border-primary focus:ring-primary"
-                >
-            </div>
-
-            <div>
-                <label class="mb-1.5 block text-sm font-medium text-muted">
-                    To
-                </label>
-
-                <input
-                    type="date"
-                    wire:model.live="dateTo"
-                    class="block w-full rounded-lg border-border text-sm shadow-sm focus:border-primary focus:ring-primary"
-                >
-            </div>
-
-            <div>
-                <label class="mb-1.5 block text-sm font-medium text-muted">
-                    Offer
-                </label>
-
+        <div class="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 xl:grid-cols-5">
+            <div class="sm:col-span-2 xl:col-span-1">
+                <label for="offer-date-preset" class="mb-2 block text-xs font-bold uppercase tracking-wide text-muted">Date range</label>
                 <select
+                    id="offer-date-preset"
+                    wire:model.live="datePreset"
+                    class="block h-11 w-full rounded-xl border border-border bg-white px-3 text-sm font-medium text-accent shadow-sm outline-none transition hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15"
+                >
+                    <option value="yesterday">Yesterday</option>
+                    <option value="last_7_days">Last 7 days</option>
+                    <option value="last_30_days">Last 30 days</option>
+                    <option value="this_month">This month</option>
+                    <option value="last_month">Last month</option>
+                    <option value="this_year">This year</option>
+                    <option value="custom">Custom</option>
+                </select>
+            </div>
+
+            @if ($datePreset === 'custom')
+                <div>
+                    <label for="offer-date-from" class="mb-2 block text-xs font-bold uppercase tracking-wide text-muted">From date</label>
+                    <input
+                        id="offer-date-from"
+                        type="date"
+                        wire:model.live="dateFrom"
+                        class="block h-11 w-full rounded-xl border border-border bg-white px-3 text-sm font-medium text-accent shadow-sm outline-none transition hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15"
+                    >
+                </div>
+
+                <div>
+                    <label for="offer-date-to" class="mb-2 block text-xs font-bold uppercase tracking-wide text-muted">To date</label>
+                    <input
+                        id="offer-date-to"
+                        type="date"
+                        wire:model.live="dateTo"
+                        class="block h-11 w-full rounded-xl border border-border bg-white px-3 text-sm font-medium text-accent shadow-sm outline-none transition hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15"
+                    >
+                </div>
+            @endif
+
+            <div>
+                <label for="offer-filter" class="mb-2 block text-xs font-bold uppercase tracking-wide text-muted">Offer</label>
+                <select
+                    id="offer-filter"
                     wire:model.live="offerId"
-                    class="block w-full rounded-lg border-border text-sm shadow-sm focus:border-primary focus:ring-primary"
+                    class="block h-11 w-full rounded-xl border border-border bg-white px-3 text-sm font-medium text-accent shadow-sm outline-none transition hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15"
                 >
-                    <option value="">All Offers</option>
-
+                    <option value="">All offers</option>
                     @foreach ($offers as $offer)
-                        <option value="{{ $offer->id }}">
-                            {{ $offer->name }}
-                        </option>
+                        <option value="{{ $offer->id }}">{{ $offer->name }}</option>
                     @endforeach
                 </select>
             </div>
 
             <div>
-                <label class="mb-1.5 block text-sm font-medium text-muted">
-                    Order Status
-                </label>
-
+                <label for="offer-status-filter" class="mb-2 block text-xs font-bold uppercase tracking-wide text-muted">Order status</label>
                 <select
+                    id="offer-status-filter"
                     wire:model.live="status"
-                    class="block w-full rounded-lg border-border text-sm shadow-sm focus:border-primary focus:ring-primary"
+                    class="block h-11 w-full rounded-xl border border-border bg-white px-3 text-sm font-medium text-accent shadow-sm outline-none transition hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15"
                 >
-                    <option value="">All Statuses</option>
-
+                    <option value="">All statuses</option>
                     @foreach (OrderStatus::cases() as $orderStatus)
-                        <option value="{{ $orderStatus->value }}">
-                            {{ str_replace('_', ' ', ucfirst($orderStatus->value)) }}
-                        </option>
+                        <option value="{{ $orderStatus->value }}">{{ str_replace('_', ' ', ucfirst($orderStatus->value)) }}</option>
                     @endforeach
                 </select>
             </div>
 
             <div>
-                <label class="mb-1.5 block text-sm font-medium text-muted">
-                    Per Page
-                </label>
-
+                <label for="offer-per-page" class="mb-2 block text-xs font-bold uppercase tracking-wide text-muted">Rows per page</label>
                 <select
+                    id="offer-per-page"
                     wire:model.live="perPage"
-                    class="block w-full rounded-lg border-border text-sm shadow-sm focus:border-primary focus:ring-primary"
+                    class="block h-11 w-full rounded-xl border border-border bg-white px-3 text-sm font-medium text-accent shadow-sm outline-none transition hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-primary/15"
                 >
-                    <option value="15">15</option>
-                    <option value="25">25</option>
-                    <option value="50">50</option>
-                    <option value="100">100</option>
+                    <option value="15">15 rows</option>
+                    <option value="25">25 rows</option>
+                    <option value="50">50 rows</option>
+                    <option value="100">100 rows</option>
                 </select>
             </div>
-
         </div>
     </div>
 
