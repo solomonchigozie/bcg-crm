@@ -22,7 +22,7 @@ class RolePermissionSeeder extends Seeder
             'orders.assign',
             'orders.view_all',
             'orders.process',
-
+            'orders.delivery_fee.update',
 
             'customers.view',
             'customers.create',
@@ -43,6 +43,9 @@ class RolePermissionSeeder extends Seeder
 
             'delivery.view',
             'delivery.manage',
+
+            'remittance.view',
+            'remittance.manage',
 
             'reports.view',
 
@@ -113,6 +116,7 @@ class RolePermissionSeeder extends Seeder
             'delivery.view',
             'delivery.manage',
 
+            'remittance.view',
 
         ]);
     }
