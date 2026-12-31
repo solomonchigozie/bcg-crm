@@ -101,6 +101,10 @@ Route::middleware(['auth'])->group(function () {
         ->middleware('can:customers.view')
         ->name('customers.index');
 
+    Route::livewire('/customers/export', 'customers.export')
+        ->middleware('can:customers.view')
+        ->name('customers.export');
+
     Route::livewire('/customers/{customer}', 'customers.show')
         ->middleware('can:customers.view')
         ->name('customers.show');
