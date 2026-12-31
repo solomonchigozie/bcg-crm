@@ -30,6 +30,17 @@ class extends Component
     public string $offerId = '';
     public string $phoneFilter = 'has_phone';
 
+    private function isValidDate(?string $date): bool
+    {
+        if (!$date || !preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', $date)) {
+            return false;
+        }
+
+        [$year, $month, $day] = array_map('intval', explode('-', $date));
+
+        return checkdate($month, $day, $year);
+    }
+
     private function createdDateRange(): ?array
     {
         $today = Carbon::today();
@@ -42,7 +53,7 @@ class extends Component
             'this_month' => [$today->copy()->startOfMonth(), $today->copy()->endOfDay()],
             'last_month' => [$today->copy()->subMonthNoOverflow()->startOfMonth(), $today->copy()->subMonthNoOverflow()->endOfMonth()],
             'this_year' => [$today->copy()->startOfYear(), $today->copy()->endOfDay()],
-            'custom' => $this->dateFrom && $this->dateTo
+            'custom' => $this->isValidDate($this->dateFrom) && $this->isValidDate($this->dateTo)
                 ? [Carbon::parse($this->dateFrom)->startOfDay(), Carbon::parse($this->dateTo)->endOfDay()]
                 : null,
             default => null,
@@ -61,7 +72,7 @@ class extends Component
             ], 'total_amount')
             ->when($createdRange, fn (Builder $query) =>
                 $query->whereBetween('customers.created_at', $createdRange))
-            ->when($this->datePreset === 'custom' && (!$this->dateFrom || !$this->dateTo), fn (Builder $query) =>
+            ->when($this->datePreset === 'custom' && (!$this->isValidDate($this->dateFrom) || !$this->isValidDate($this->dateTo)), fn (Builder $query) =>
                 $query->whereRaw('1 = 0'))
             ->when($this->datePreset === 'custom' && $this->dateFrom && $this->dateTo && $this->dateFrom > $this->dateTo, fn (Builder $query) =>
                 $query->whereRaw('1 = 0'))
@@ -143,7 +154,7 @@ class extends Component
         ]);
 
         if (
-            ($this->datePreset === 'custom' && (!$this->dateFrom || !$this->dateTo || $this->dateFrom > $this->dateTo)) ||
+            ($this->datePreset === 'custom' && (!$this->isValidDate($this->dateFrom) || !$this->isValidDate($this->dateTo) || $this->dateFrom > $this->dateTo)) ||
             ($this->lastOrderFrom && $this->lastOrderTo && $this->lastOrderFrom > $this->lastOrderTo) ||
             ($this->minimumSpend !== '' && $this->maximumSpend !== '' && (float) $this->maximumSpend < (float) $this->minimumSpend)
         ) {
