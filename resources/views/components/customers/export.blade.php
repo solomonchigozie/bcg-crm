@@ -171,9 +171,9 @@ class extends Component
         $seenPhones = [];
 
         foreach ($customers as $customer) {
-            $normalized = $customer->normalizePhone((string) $customer->phone);
+            $normalized = preg_replace('/\\D+/', '', $customer->normalizePhone((string) $customer->phone));
 
-            if ($normalized === '' || !preg_match('/^234[0-9]{10}$/', $normalized)) {
+            if (!$normalized || strlen($normalized) < 8 || strlen($normalized) > 15) {
                 continue;
             }
 
