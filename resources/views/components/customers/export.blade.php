@@ -1,14 +1,13 @@
 <?php
 
-use App\\Enums\\OrderStatus;
-use App\\Models\\Customer;
-use App\\Models\\Offer;
-use App\\Models\\Product;
-use Carbon\\Carbon;
-use Illuminate\\Database\\Eloquent\\Builder;
-use Illuminate\\Support\\Str;
-use Livewire\\Attributes\\Layout;
-use Livewire\\Component;
+use App\Enums\OrderStatus;
+use App\Models\Customer;
+use App\Models\Offer;
+use App\Models\Product;
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
+use Livewire\Attributes\Layout;
+use Livewire\Component;
 
 new
 #[Layout('components.layouts.app')]
@@ -119,11 +118,6 @@ class extends Component
         $this->city = '';
     }
 
-    public function updated(string $property): void
-    {
-        // Keep filter changes immediate; the preview and export always use the same query.
-    }
-
     public function resetFilters(): void
     {
         $this->reset([
@@ -145,12 +139,13 @@ class extends Component
             'lastOrderFrom' => 'nullable|date',
             'lastOrderTo' => 'nullable|date',
             'minimumSpend' => 'nullable|numeric|min:0',
-            'maximumSpend' => 'nullable|numeric|min:0|gte:minimumSpend',
+            'maximumSpend' => 'nullable|numeric|min:0',
         ]);
 
         if (
             ($this->datePreset === 'custom' && (!$this->dateFrom || !$this->dateTo || $this->dateFrom > $this->dateTo)) ||
-            ($this->lastOrderFrom && $this->lastOrderTo && $this->lastOrderFrom > $this->lastOrderTo)
+            ($this->lastOrderFrom && $this->lastOrderTo && $this->lastOrderFrom > $this->lastOrderTo) ||
+            ($this->minimumSpend !== '' && $this->maximumSpend !== '' && (float) $this->maximumSpend < (float) $this->minimumSpend)
         ) {
             $this->addError('dateFrom', 'Please provide valid date ranges before exporting.');
             return;
@@ -176,7 +171,7 @@ class extends Component
             }
 
             $seenPhones[$normalized] = true;
-            $nameParts = preg_split('/\\s+/', trim((string) $customer->name), 2);
+            $nameParts = preg_split('/\s+/', trim((string) $customer->name), 2);
             $rows[] = [
                 $nameParts[0] ?? '',
                 $nameParts[1] ?? '',
