@@ -90,6 +90,17 @@ class extends Component
             </p>
         </div>
 
+        <a
+            href="{{ route('customers.export') }}"
+            wire:navigate
+            class="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-primary/90"
+        >
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/>
+            </svg>
+            Export Contacts
+        </a>
+
     </div>
 
 
