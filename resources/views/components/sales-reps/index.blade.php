@@ -112,6 +112,7 @@ new
                 ->selectRaw("SUM(CASE WHEN status = 'delivered' THEN 1 ELSE 0 END) as delivered_orders")
                 ->selectRaw("SUM(CASE WHEN status = 'delivered' THEN total_amount ELSE 0 END) as delivered_revenue")
                 ->whereNotNull('assigned_user_id')
+                ->whereIn('assigned_user_id', User::permission('sales_rep.access')->select('users.id'))
                 ->whereBetween('sales_assigned_at', [$start, $end])
                 ->groupBy('assigned_user_id');
         }
