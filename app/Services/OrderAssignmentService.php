@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\OrderStatus;
 use App\Models\DeliveryAgent;
 use App\Models\Order;
+use App\Models\Product;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 // use App\Models\Order;
@@ -211,6 +212,7 @@ class OrderAssignmentService
     {
         $assignedUser = DB::transaction(function () use ($order) {
             $order = Order::query()
+                ->with('items')
                 ->lockForUpdate()
                 ->findOrFail($order->id);
 
@@ -224,51 +226,88 @@ class OrderAssignmentService
                     'mode' => 'manual',
                     'assignment_role_id' => null,
                     'last_assigned_user_id' => null,
+                    'assignment_strategy' => 'general',
                 ]);
 
-            if (! $settings->isAutomatic()) {
+            if (! $settings->isAutomatic() || ! $settings->assignment_role_id) {
                 return null;
             }
 
-            if (! $settings->assignment_role_id) {
-                return null;
-            }
-
-            $users = User::query()
+            $baseUsers = User::query()
                 ->permission('sales_rep.access')
                 ->permission('orders.process')
                 ->where('is_active', true)
                 ->whereHas('roles', function ($query) use ($settings) {
                     $query->where('roles.id', $settings->assignment_role_id);
                 })
-                ->orderBy('id')
-                ->get();
-
-            if ($users->isEmpty()) {
-                return null;
-            }
-
-            $lastAssignedId = $settings->last_assigned_user_id;
+                ->orderBy('id');
 
             $nextUser = null;
 
-            if ($lastAssignedId) {
-                $nextUser = $users
-                    ->first(fn($user) => $user->id > $lastAssignedId);
+            // Product-based routing uses the first paid product on the order.
+            // Gift items never determine the sales representative pool.
+            if ($settings->assignment_strategy === 'product') {
+                $primaryProductId = $order->items
+                    ->where('item_type', 'paid')
+                    ->sortBy('id')
+                    ->first()?->product_id;
+
+                if ($primaryProductId) {
+                    $product = Product::query()
+                        ->lockForUpdate()
+                        ->find($primaryProductId);
+
+                    if ($product) {
+                        $productUsers = (clone $baseUsers)
+                            ->whereHas('assignedSalesProducts', function ($query) use ($product) {
+                                $query->where('products.id', $product->id);
+                            })
+                            ->get();
+
+                        // A configured product pool takes priority. If it has no
+                        // currently eligible members, fall back to the general team.
+                        if ($productUsers->isNotEmpty()) {
+                            $nextUser = $this->getNextUser(
+                                $productUsers,
+                                $product->last_assigned_sales_rep_id
+                            );
+
+                            if ($nextUser) {
+                                $product->forceFill([
+                                    'last_assigned_sales_rep_id' => $nextUser->id,
+                                ])->save();
+                            }
+                        }
+                    }
+                }
             }
 
+            // General mode, or product with no currently eligible configured reps.
             if (! $nextUser) {
-                $nextUser = $users->first();
+                $users = (clone $baseUsers)->get();
+
+                if ($users->isEmpty()) {
+                    return null;
+                }
+
+                $nextUser = $this->getNextUser(
+                    $users,
+                    $settings->last_assigned_user_id
+                );
+
+                if (! $nextUser) {
+                    return null;
+                }
+
+                $settings->update([
+                    'last_assigned_user_id' => $nextUser->id,
+                ]);
             }
 
             $order->update([
                 'assigned_user_id' => $nextUser->id,
                 'sales_assigned_at' => now(),
                 'sales_assigned_by' => null,
-            ]);
-
-            $settings->update([
-                'last_assigned_user_id' => $nextUser->id,
             ]);
 
             return $nextUser;
