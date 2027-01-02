@@ -542,10 +542,8 @@ new
         public function getAvailableSalesAssigneesProperty()
         {
             return \App\Models\User::query()
+                ->permission('sales_rep.access')
                 ->where('is_active', true)
-                ->whereHas('roles', function ($query) {
-                    $query->where('guard_name', 'web');
-                })
                 ->get()
                 ->filter(
                     fn(\App\Models\User $user) => $user->can('orders.process')
