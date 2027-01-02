@@ -15,6 +15,11 @@ class PayrollItem extends Model
         'commission_per_order',
         'commission_orders_count',
         'commission_amount',
+        'assigned_orders_count',
+        'delivered_orders_count',
+        'delivery_target_count',
+        'delivery_target_bonus',
+        'delivery_target_bonus_earned',
         'total_amount',
         'commission_order_ids',
     ];
@@ -25,6 +30,8 @@ class PayrollItem extends Model
             'monthly_salary' => 'decimal:2',
             'commission_per_order' => 'decimal:2',
             'commission_amount' => 'decimal:2',
+            'delivery_target_bonus' => 'decimal:2',
+            'delivery_target_bonus_earned' => 'decimal:2',
             'total_amount' => 'decimal:2',
             'commission_order_ids' => 'array',
         ];
