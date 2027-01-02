@@ -584,8 +584,8 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
     @endif
 
     @if ($showRateModal)
-        <div class="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-accent/50 p-4" wire:click.self="closeRateModal">
-            <div class="my-6 w-full max-w-xl rounded-2xl border border-border bg-white shadow-2xl">
+        <div class="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto overscroll-contain bg-accent/50 p-4" wire:click.self="closeRateModal">
+            <div class="my-4 max-h-[calc(100dvh-2rem)] w-full max-w-xl shrink-0 overflow-y-auto overscroll-contain rounded-2xl border border-border bg-white shadow-2xl">
                 <div class="flex items-start justify-between border-b border-border px-5 py-4"><div><h2 class="text-lg font-extrabold text-accent">{{ PayRate::where('user_id', $editingUserId)->exists() ? 'Edit pay rate' : 'Set pay rate' }}</h2><p class="mt-1 text-xs text-muted">Configure the payment structure for {{ User::find($editingUserId)?->name }}.</p></div><button type="button" wire:click="closeRateModal" class="rounded-lg px-2 py-1 text-xl text-muted hover:bg-surface" aria-label="Close">&times;</button></div>
                 <div class="space-y-4 p-5">
                     <div><label for="payment_type" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-muted">Payment structure</label><select id="payment_type" wire:model.live="payment_type" class="w-full rounded-xl border-border bg-white px-3 py-2.5 text-sm text-accent focus:border-primary focus:ring-primary">@if ($editingUserIsSalesRep)<option value="commission">Commission only</option><option value="fixed">Fixed monthly salary</option><option value="fixed_commission">Fixed salary + commission</option>@else<option value="fixed">Fixed monthly salary</option>@endif<option value="performance" disabled>Fixed salary + performance bonus — In progress</option></select><p class="mt-1.5 text-xs text-muted">The payment structure controls fixed salary and closed-order commission. Optional incentives can be configured below.</p></div>
