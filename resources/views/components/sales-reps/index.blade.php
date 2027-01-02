@@ -325,6 +325,7 @@ new
                             <th class="px-5 py-3 text-right text-xs font-bold uppercase tracking-wide text-muted">Delivered</th>
                             <th class="px-5 py-3 text-right text-xs font-bold uppercase tracking-wide text-muted">Conversion</th>
                             <th class="px-5 py-3 text-right text-xs font-bold uppercase tracking-wide text-muted">Revenue</th>
+                            <th class="px-5 py-3 text-center text-xs font-bold uppercase tracking-wide text-muted">View</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-border">
@@ -345,6 +346,11 @@ new
                                 <td class="whitespace-nowrap px-5 py-4 text-right text-sm font-semibold text-accent">{{ number_format((int) $rep->delivered_orders) }}</td>
                                 <td class="whitespace-nowrap px-5 py-4 text-right text-sm font-semibold text-accent">{{ number_format((float) $rep->conversion_rate, 1) }}%</td>
                                 <td class="whitespace-nowrap px-5 py-4 text-right text-sm font-extrabold text-accent">₦{{ number_format((float) $rep->delivered_revenue, 2) }}</td>
+                                <td class="whitespace-nowrap px-5 py-4 text-center">
+                                    <a href="{{ route('sales-reps.show', $rep->id) }}" title="View {{ $rep->name }} performance" aria-label="View {{ $rep->name }} performance" class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted transition hover:bg-primary-light hover:text-primary focus:outline-none focus:ring-2 focus:ring-primary/30">
+                                        <x-lucide-eye class="h-4 w-4" />
+                                    </a>
+                                </td>
                             </tr>
                         @endforeach
                     </tbody>
