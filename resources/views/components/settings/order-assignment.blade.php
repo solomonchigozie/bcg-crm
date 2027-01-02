@@ -2,6 +2,7 @@
 
 use App\Models\OrderAssignmentSetting;
 use Spatie\Permission\Models\Role;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
 
 new #[Layout('components.layouts.app')] class extends \Livewire\Component {
@@ -45,24 +46,8 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
             'assignment_role_id.required_if' => 'Please select the role that should receive new orders automatically.',
         ]);
 
-        $settings = OrderAssignmentSetting::current();
-
-        $roleChanged = $settings->assignment_role_id !== $this->assignment_role_id;
-
-        $settings->update([
-            'mode' => $this->mode,
-            'assignment_strategy' => $this->assignment_strategy,
-            'assignment_role_id' => $this->mode === 'automatic'
-                ? $this->assignment_role_id
-                : null,
-            'last_assigned_user_id' => (
-                $this->mode !== 'automatic' || $roleChanged
-            )
-                ? null
-                : $settings->last_assigned_user_id,
-        ]);
-
-        if ($this->mode === 'automatic' && $this->assignment_strategy === 'product') {
+        $eligibleUserIds = [];
+        if ($this->mode === 'automatic' && $this->assignment_role_id) {
             $eligibleUserIds = \\App\\Models\\User::query()
                 ->permission('sales_rep.access')
                 ->permission('orders.process')
@@ -71,25 +56,44 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
                 ->pluck('users.id')
                 ->map(fn ($id) => (string) $id)
                 ->all();
-
-            foreach (\\App\\Models\\Product::query()->get() as $product) {
-                $selectedIds = array_values(array_unique(array_map('strval', $this->selected_reps_by_product[$product->id] ?? [])));
-                $invalidIds = array_diff($selectedIds, $eligibleUserIds);
-
-                if ($invalidIds) {
-                    $this->addError('selected_reps_by_product', 'Only active users in the selected assignment role with the required permissions can be assigned to products.');
-                    return;
-                }
-
-                $product->assignedSalesReps()->sync(array_map('intval', $selectedIds));
-            }
         }
+
+        DB::transaction(function () use ($eligibleUserIds) {
+            $settings = OrderAssignmentSetting::current();
+            $roleChanged = (int) $settings->assignment_role_id !== (int) $this->assignment_role_id;
+
+            if ($this->mode === 'automatic' && $this->assignment_strategy === 'product') {
+                foreach (\\App\\Models\\Product::query()->get() as $product) {
+                    $selectedIds = array_values(array_unique(array_map(
+                        'strval',
+                        $this->selected_reps_by_product[$product->id] ?? []
+                    )));
+                    $selectedIds = array_values(array_intersect($selectedIds, $eligibleUserIds));
+
+                    $product->assignedSalesReps()->sync(array_map('intval', $selectedIds));
+                }
+            }
+
+            $settings->update([
+                'mode' => $this->mode,
+                'assignment_strategy' => $this->assignment_strategy,
+                'assignment_role_id' => $this->mode === 'automatic'
+                    ? $this->assignment_role_id
+                    : null,
+                'last_assigned_user_id' => (
+                    $this->mode !== 'automatic' || $roleChanged
+                )
+                    ? null
+                    : $settings->last_assigned_user_id,
+            ]);
+        });
 
         session()->flash(
             'success',
             'Order assignment settings updated successfully.'
         );
     }
+
     public function render()
     {
         return $this->view([
