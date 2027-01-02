@@ -8,63 +8,9 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component
 {
     public string $search = '';
 
-    private function permissionDescriptions(): array
-    {
-        return [
-            'dashboard.view' => 'Allows the user to open the main dashboard and view its business overview and summary metrics.',
-            'sales_rep.access' => 'Identifies the user as a sales representative and makes them eligible for sales-rep assignment and sales performance tracking.',
-            'sales_reps.view' => 'Allows the user to view the sales representatives team, performance dashboard and individual sales-rep records.',
-            'orders.view' => 'Allows the user to view orders and open their details.',
-            'orders.create' => 'Allows the user to create new customer orders.',
-            'orders.update' => 'Allows the user to edit order information. This does not automatically grant permission to process order statuses.',
-            'orders.delete' => 'Allows the user to delete orders.',
-            'orders.assignment.manage' => 'Allows the user to manage order-assignment settings, including automatic assignment rules.',
-            'orders.assign' => 'Allows the user to assign or reassign orders to sales representatives or other eligible team members.',
-            'orders.view_all' => 'Allows the user to view all orders, including orders outside their own assigned workload.',
-            'orders.process' => 'Allows the user to process orders and perform the order workflow actions available to their account.',
-            'orders.delivery_fee.update' => 'Allows the user to enter or change the delivery fee recorded against an order.',
-            'customers.view' => 'Allows the user to view the customer directory and customer profiles.',
-            'customers.create' => 'Allows the user to add new customers.',
-            'customers.update' => 'Allows the user to edit existing customer information.',
-            'products.view' => 'Allows the user to view the product catalogue and product details.',
-            'products.create' => 'Allows the user to add products to the catalogue.',
-            'products.update' => 'Allows the user to edit existing product information.',
-            'products.delete' => 'Allows the user to delete products.',
-            'offers.view' => 'Allows the user to view offers and their product/package configurations.',
-            'offers.create' => 'Allows the user to create new offers.',
-            'offers.update' => 'Allows the user to edit existing offers.',
-            'offers.delete' => 'Allows the user to delete offers.',
-            'inventory.view' => 'Allows the user to view stock levels, stock locations, inventory movements and inventory reports.',
-            'inventory.adjust' => 'Allows the user to make stock adjustments, such as correcting physical quantities.',
-            'delivery.view' => 'Allows the user to view delivery operations and delivery-agent information.',
-            'delivery.manage' => 'Allows the user to manage delivery operations, including delivery-agent assignments and related actions.',
-            'remittance.view' => 'Allows the user to view remittance records and see amounts awaiting reconciliation from delivery agents.',
-            'remittance.manage' => 'Allows the user to reconcile and mark delivery-agent remittances as completed, including recording the applicable delivery fee.',
-            'reports.view' => 'Allows the user to access business reports and view sales, delivery, product, customer, offer and inventory performance.',
-            'settings.view' => 'Allows the user to view business and system settings.',
-            'settings.update' => 'Allows the user to change business and system settings.',
-            'users.manage' => 'Legacy broad user-management permission. Use the individual users and roles permissions to control access more precisely.',
-            'finance.view' => 'Allows the user to view income, expenses, finance transactions and financial summaries.',
-            'finance.create' => 'Allows the user to record new income and expense transactions.',
-            'finance.update' => 'Allows the user to edit eligible finance transactions.',
-            'finance.delete' => 'Allows the user to delete eligible finance transactions.',
-            'payroll.view' => 'Allows the user to view pay rates, payroll drafts, processed payroll and payroll history.',
-            'payroll.rates.manage' => 'Allows the user to create and change staff pay rates and payroll incentive settings.',
-            'payroll.process' => 'Allows the user to refresh draft payroll calculations and finalise payroll, which also records the payroll expense in Finance.',
-            'users.view' => 'Allows the user to view the staff directory and individual user profiles.',
-            'users.create' => 'Allows the user to create staff user accounts.',
-            'users.update' => 'Allows the user to edit staff user details and account settings.',
-            'users.delete' => 'Allows the user to delete staff user accounts.',
-            'roles.view' => 'Allows the user to view roles and the permissions assigned to each role.',
-            'roles.create' => 'Allows the user to create new roles.',
-            'roles.update' => 'Allows the user to edit roles and change the permissions granted by those roles.',
-            'roles.delete' => 'Allows the user to delete roles.',
-        ];
-    }
-
     public function render()
     {
-        $descriptions = $this->permissionDescriptions();
+        $descriptions = config('permission_descriptions', []);
 
         $permissions = Permission::query()
             ->where('guard_name', 'web')
