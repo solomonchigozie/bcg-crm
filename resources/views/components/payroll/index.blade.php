@@ -343,7 +343,7 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
                 ]);
             }
 
-            $rows = $this->calculatePayrollRows($run->period_start->copy()->startOfMonth(), $run->period_end->copy()->endOfDay());
+            $rows = $this->calculatePayrollRows(Carbon::parse($run->period_start)->startOfMonth(), Carbon::parse($run->period_end)->endOfDay());
             $run->items()->delete();
 
             foreach ($rows as $row) {
