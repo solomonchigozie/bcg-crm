@@ -5,7 +5,6 @@ use App\Models\Order;
 use App\Models\PayRate;
 use App\Models\PayrollRun;
 use App\Models\PayrollItem;
-use App\Models\FinanceTransaction;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
