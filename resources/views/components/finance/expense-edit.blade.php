@@ -21,6 +21,7 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
         abort_unless(Auth::user()->can('finance.update'), 403);
 
         abort_unless($transaction->type === 'expense', 404);
+        abort_unless($transaction->payroll_run_id === null, 403, 'Payroll-generated expenses must be managed from their payroll record.');
 
         $this->transaction = $transaction;
 
@@ -34,6 +35,8 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
 
     public function update(): void
     {
+        abort_unless($this->transaction->payroll_run_id === null, 403, 'Payroll-generated expenses cannot be edited here.');
+
         $validated = $this->validate([
             'category_id' => [
                 'required',
