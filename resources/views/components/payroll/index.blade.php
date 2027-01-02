@@ -201,6 +201,7 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
         $this->payrollNotes = '';
         $this->reviewPayrollRunId = null;
         $this->showPayrollPreview = true;
+        $this->dispatch('payroll-preview-ready');
     }
 
     public function saveDraft(): void
@@ -409,7 +410,7 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
 };
 ?>
 
-<div class="space-y-6">
+<div class="space-y-6" x-data x-on:payroll-preview-ready.window="$nextTick(() => $refs.payrollPreview?.scrollIntoView({ behavior: 'smooth', block: 'start' }))">
     <div>
         <div class="flex items-center gap-2 text-sm text-muted">
             <span>Finance</span><span>/</span><span class="font-semibold text-accent">Payroll</span>
@@ -480,24 +481,8 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
             </div>
         </div>
     @elseif ($activeTab === 'run')
-        <div class="rounded-2xl border border-border bg-white p-5 shadow-card">
-            <h2 class="font-bold text-accent">Prepare monthly payroll</h2>
-            <p class="mt-1 text-sm text-muted">Select a month, preview every staff member’s calculations, then save the payroll as a draft for review.</p>
-            <div class="mt-5 grid gap-4 sm:grid-cols-[minmax(220px,320px)_1fr] sm:items-end">
-                <div>
-                    <label for="payrollMonth" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-muted">Payroll month</label>
-                    <input id="payrollMonth" type="month" wire:model="payrollMonth" class="w-full rounded-xl border-border bg-white px-3 py-2.5 text-sm text-accent shadow-sm focus:border-primary focus:ring-primary">
-                    @error('payrollMonth')<p class="mt-2 text-xs font-semibold text-red-600">{{ $message }}</p>@enderror
-                </div>
-                <div class="rounded-xl border border-primary/20 bg-primary-light px-4 py-3 text-sm text-accent"><span class="font-bold">Commission eligibility:</span> only orders assigned to the sales representative that are delivered and remitted count towards order commission. Remittance date determines the commission month. Delivery target bonus uses delivered orders in the selected month.</div>
-            </div>
-            @can('payroll.process')
-                <div class="mt-5 flex justify-end"><button type="button" wire:click="previewPayroll" wire:loading.attr="disabled" class="rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-primary-dark disabled:opacity-50"><span wire:loading.remove wire:target="previewPayroll">Preview Payroll</span><span wire:loading wire:target="previewPayroll">Preparing preview...</span></button></div>
-            @else<p class="mt-4 text-xs font-semibold text-muted">You do not have permission to prepare payroll.</p>@endcan
-        </div>
-
         @if ($showPayrollPreview)
-            <div class="space-y-5 rounded-2xl border border-border bg-white p-5 shadow-card">
+            <div x-ref="payrollPreview" id="payroll-preview" class="scroll-mt-24 space-y-5 rounded-2xl border border-border bg-white p-4 shadow-card sm:p-5">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div><span class="text-xs font-bold uppercase tracking-wide text-primary">Payroll preview</span><h2 class="mt-1 text-xl font-extrabold text-accent">{{ $payrollLabel }}</h2><p class="mt-1 text-sm text-muted">Review the calculations below. No payroll has been saved or processed yet.</p></div>
                     <span class="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700">Preview only</span>
@@ -531,6 +516,22 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
                 <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4"><p class="text-xs text-muted">Saving as draft stores a snapshot of these calculations. It does not mark the payroll as processed.</p><div class="flex gap-2"><button type="button" wire:click="backToRunPayroll" class="rounded-xl border border-border px-4 py-2.5 text-sm font-bold text-muted hover:bg-surface">Back</button><button type="button" wire:click="saveDraft" wire:loading.attr="disabled" class="rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white hover:bg-primary-dark disabled:opacity-50"><span wire:loading.remove wire:target="saveDraft">Save as Draft</span><span wire:loading wire:target="saveDraft">Saving draft...</span></button></div></div>
             </div>
         @endif
+        <div class="rounded-2xl border border-border bg-white p-5 shadow-card">
+            <h2 class="font-bold text-accent">Prepare monthly payroll</h2>
+            <p class="mt-1 text-sm text-muted">Select a month, preview every staff member’s calculations, then save the payroll as a draft for review.</p>
+            <div class="mt-5 grid gap-4 sm:grid-cols-[minmax(220px,320px)_1fr] sm:items-end">
+                <div>
+                    <label for="payrollMonth" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-muted">Payroll month</label>
+                    <input id="payrollMonth" type="month" wire:model="payrollMonth" class="w-full rounded-xl border-border bg-white px-3 py-2.5 text-sm text-accent shadow-sm focus:border-primary focus:ring-primary">
+                    @error('payrollMonth')<p class="mt-2 text-xs font-semibold text-red-600">{{ $message }}</p>@enderror
+                </div>
+                <div class="rounded-xl border border-primary/20 bg-primary-light px-4 py-3 text-sm text-accent"><span class="font-bold">Commission eligibility:</span> only orders assigned to the sales representative that are delivered and remitted count towards order commission. Remittance date determines the commission month. Delivery target bonus uses delivered orders in the selected month.</div>
+            </div>
+            @can('payroll.process')
+                <div class="mt-5 flex justify-end"><button type="button" wire:click="previewPayroll" wire:loading.attr="disabled" class="rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-primary-dark disabled:opacity-50"><span wire:loading.remove wire:target="previewPayroll">Preview Payroll</span><span wire:loading wire:target="previewPayroll">Preparing preview...</span></button></div>
+            @else<p class="mt-4 text-xs font-semibold text-muted">You do not have permission to prepare payroll.</p>@endcan
+        </div>
+
     @elseif ($activeTab === 'review')
         @if ($reviewRun)
             <div class="space-y-5 rounded-2xl border border-border bg-white p-5 shadow-card">
