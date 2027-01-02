@@ -61,6 +61,10 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
                     $query->where('name', 'sales_rep.access')
                         ->where('guard_name', 'web');
                 })
+                ->whereHas('permissions', function ($query) {
+                    $query->where('name', 'orders.process')
+                        ->where('guard_name', 'web');
+                })
                 ->orderBy('name')
                 ->get(),
         ]);
@@ -176,7 +180,7 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
                 </label>
 
                 <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                    Select any role whose active users should receive new orders.
+                    Select a role whose active users have sales_rep.access and orders.process permissions.
                 </p>
 
                 <select
