@@ -427,6 +427,7 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
         <button type="button" wire:click="$set('activeTab', 'rates')" class="rounded-t-lg px-4 py-3 text-sm font-bold {{ $activeTab === 'rates' ? 'border-b-2 border-primary bg-primary-light text-primary' : 'text-muted hover:bg-surface hover:text-accent' }}">Pay Rates</button>
         <button type="button" wire:click="$set('activeTab', 'run')" class="rounded-t-lg px-4 py-3 text-sm font-bold {{ $activeTab === 'run' ? 'border-b-2 border-primary bg-primary-light text-primary' : 'text-muted hover:bg-surface hover:text-accent' }}">Run Payroll</button>
         <button type="button" wire:click="$set('activeTab', 'history')" class="rounded-t-lg px-4 py-3 text-sm font-bold {{ $activeTab === 'history' ? 'border-b-2 border-primary bg-primary-light text-primary' : 'text-muted hover:bg-surface hover:text-accent' }}">Payroll History</button>
+        <button type="button" wire:click="$set('activeTab', 'deductions')" class="rounded-t-lg px-4 py-3 text-sm font-bold {{ $activeTab === 'deductions' ? 'border-b-2 border-primary bg-primary-light text-primary' : 'text-muted hover:bg-surface hover:text-accent' }}">Staff Deductions</button>
     </div>
 
     @if ($activeTab === 'rates')
@@ -580,6 +581,12 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
             @empty
                 <div class="px-5 py-12 text-center"><h3 class="font-bold text-accent">No payroll history yet</h3><p class="mt-1 text-sm text-muted">Saved drafts and processed payrolls will appear here.</p></div>
             @endforelse
+        </div>
+    @elseif ($activeTab === 'deductions')
+        <div class="rounded-2xl border border-border bg-white p-8 text-center shadow-card">
+            <span class="inline-flex rounded-full bg-amber-50 px-3 py-1 text-xs font-bold uppercase tracking-wide text-amber-700">In progress</span>
+            <h2 class="mt-3 text-lg font-extrabold text-accent">Staff Deductions</h2>
+            <p class="mx-auto mt-2 max-w-xl text-sm leading-6 text-muted">Payroll deductions are not available yet. We are still defining the deduction categories, approval process and how deductions should be applied to staff payroll.</p>
         </div>
     @endif
 
