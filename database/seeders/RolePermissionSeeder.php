@@ -62,6 +62,10 @@ class RolePermissionSeeder extends Seeder
             'finance.update',
             'finance.delete',
 
+            'payroll.view',
+            'payroll.rates.manage',
+            'payroll.process',
+
             'users.view',
             'users.create',
             'users.update',
