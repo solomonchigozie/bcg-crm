@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Product extends Model
 {
@@ -20,6 +21,7 @@ class Product extends Model
         'image',
         'description',
         'is_active',
+        'last_assigned_sales_rep_id',
     ];
 
     protected function casts(): array
@@ -81,6 +83,12 @@ class Product extends Model
             0,
             $this->total_inventory_quantity - $this->total_reserved_quantity
         );
+    }
+
+    public function assignedSalesReps(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'product_sales_reps')
+            ->withTimestamps();
     }
 
     public function orderItems()
