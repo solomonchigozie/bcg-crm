@@ -104,7 +104,7 @@ new
             }
         }
 
-        private function orderMetricsQuery(CarbonInterface $start, CarbonInterface $end): Builder
+        private function orderMetricsQuery(\\Carbon\\CarbonInterface $start, \\Carbon\\CarbonInterface $end): Builder
         {
             return DB::table('orders')
                 ->select('assigned_user_id')
@@ -117,7 +117,7 @@ new
                 ->groupBy('assigned_user_id');
         }
 
-        private function representativesQuery(CarbonInterface $start, CarbonInterface $end)
+        private function representativesQuery(\\Carbon\\CarbonInterface $start, \\Carbon\\CarbonInterface $end)
         {
             $metrics = $this->orderMetricsQuery($start, $end);
 
