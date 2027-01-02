@@ -236,6 +236,7 @@ class OrderAssignmentService
 
             $users = User::query()
                 ->permission('sales_rep.access')
+                ->permission('orders.process')
                 ->where('is_active', true)
                 ->whereHas('roles', function ($query) use ($settings) {
                     $query->where('roles.id', $settings->assignment_role_id);
