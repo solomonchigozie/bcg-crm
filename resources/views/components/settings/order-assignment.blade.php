@@ -1,6 +1,8 @@
 <?php
 
 use App\Models\OrderAssignmentSetting;
+use App\Models\Product;
+use App\Models\User;
 use Spatie\Permission\Models\Role;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
@@ -22,7 +24,7 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
         $this->assignment_role_id = $settings->assignment_role_id;
         $this->assignment_strategy = $settings->assignment_strategy ?? 'general';
 
-        foreach (\\App\\Models\\Product::query()->orderBy('name')->get() as $product) {
+        foreach (Product::query()->orderBy('name')->get() as $product) {
             $this->selected_reps_by_product[$product->id] = $product->assignedSalesReps()
                 ->pluck('users.id')->map(fn ($id) => (string) $id)->all();
         }
@@ -48,7 +50,7 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
 
         $eligibleUserIds = [];
         if ($this->mode === 'automatic' && $this->assignment_role_id) {
-            $eligibleUserIds = \\App\\Models\\User::query()
+            $eligibleUserIds = User::query()
                 ->permission('sales_rep.access')
                 ->permission('orders.process')
                 ->where('is_active', true)
@@ -63,7 +65,7 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
             $roleChanged = (int) $settings->assignment_role_id !== (int) $this->assignment_role_id;
 
             if ($this->mode === 'automatic' && $this->assignment_strategy === 'product') {
-                foreach (\\App\\Models\\Product::query()->get() as $product) {
+                foreach (Product::query()->get() as $product) {
                     $selectedIds = array_values(array_unique(array_map(
                         'strval',
                         $this->selected_reps_by_product[$product->id] ?? []
@@ -97,8 +99,8 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
     public function render()
     {
         return $this->view([
-            'products' => \\App\\Models\\Product::query()->orderBy('name')->get(),
-            'salesReps' => $this->assignment_role_id ? \\App\\Models\\User::query()
+            'products' => Product::query()->orderBy('name')->get(),
+            'salesReps' => $this->assignment_role_id ? User::query()
                 ->permission('sales_rep.access')
                 ->permission('orders.process')
                 ->where('is_active', true)
