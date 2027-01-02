@@ -280,7 +280,7 @@ new
                             {{ $index + 1 }}
                         </div>
                         <div class="min-w-0 flex-1">
-                            <p class="truncate text-sm font-bold text-accent">{{ $rep->name }}</p>
+                            <a href="{{ route('sales-reps.show', $rep->id) }}" class="truncate text-sm font-bold text-primary hover:underline">{{ $rep->name }}</a>
                             <p class="mt-0.5 text-xs text-muted">{{ number_format((int) $rep->delivered_orders) }} delivered · {{ number_format((float) $rep->conversion_rate, 1) }}% conversion</p>
                         </div>
                         <div class="text-right">
@@ -331,7 +331,7 @@ new
                         @foreach ($rows as $rep)
                             <tr class="transition hover:bg-surface/60">
                                 <td class="px-5 py-4">
-                                    <p class="text-sm font-bold text-accent">{{ $rep->name }}</p>
+                                    <a href="{{ route('sales-reps.show', $rep->id) }}" class="text-sm font-bold text-primary hover:underline">{{ $rep->name }}</a>
                                     <p class="mt-0.5 text-xs text-muted">{{ $rep->email }}</p>
                                 </td>
                                 <td class="px-5 py-4">
