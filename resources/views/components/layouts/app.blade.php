@@ -524,6 +524,22 @@
                     </a>
                     @endcan
 
+                    {{-- Payroll --}}
+                    @can('payroll.view')
+                    <a
+                        href="{{ route('payroll.index') }}"
+                        wire:navigate
+                        class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition
+                        {{ request()->routeIs('payroll.*')
+                            ? 'bg-primary-light text-primary'
+                            : 'text-muted hover:bg-surface hover:text-accent' }}">
+                        <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-9h4.5a2.25 2.25 0 010 4.5H9.75a2.25 2.25 0 000 4.5H15M6.75 3.75h10.5A2.25 2.25 0 0119.5 6v12a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 18V6a2.25 2.25 0 012.25-2.25z" />
+                        </svg>
+                        <span>Payroll</span>
+                    </a>
+                    @endcan
+
                 </div>
 
                 @endcan
