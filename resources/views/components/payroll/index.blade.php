@@ -113,17 +113,17 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
         return User::query()->with('roles')->orderBy('name')->get()->map(function ($user) use ($rates, $periodStart, $periodEnd) {
             $rate = $rates->get($user->id);
 
-            $assignedCount = $rate ? Order::query()
+            $assignedCount = Order::query()
                 ->where('assigned_user_id', $user->id)
                 ->whereBetween('sales_assigned_at', [$periodStart->toDateTimeString(), $periodEnd->copy()->endOfDay()->toDateTimeString()])
-                ->count() : 0;
+                ->count();
 
-            $deliveredCount = $rate ? Order::query()
+            $deliveredCount = Order::query()
                 ->where('assigned_user_id', $user->id)
                 ->where('status', 'DELIVERED')
                 ->whereNotNull('delivered_at')
                 ->whereBetween('delivered_at', [$periodStart->toDateTimeString(), $periodEnd->copy()->endOfDay()->toDateTimeString()])
-                ->count() : 0;
+                ->count();
 
             $commissionOrders = collect();
             if ($rate && in_array($rate->payment_type, ['commission', 'fixed_commission'], true)) {
