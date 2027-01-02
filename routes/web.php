@@ -236,6 +236,11 @@ Route::middleware(['auth'])->group(function () {
     Route::livewire('/settings/profile', 'settings.profile')
         ->name('settings.profile');
 
+    // Payroll
+    Route::livewire('/payroll', 'payroll.index')
+        ->middleware('can:payroll.view')
+        ->name('payroll.index');
+
     // Finance
     Route::livewire('/finance', 'finance.index')
         ->middleware('can:finance.view')
