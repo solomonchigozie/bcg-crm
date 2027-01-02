@@ -11,6 +11,8 @@ class PayrollRun extends Model
     protected $fillable = [
         'period_start',
         'period_end',
+        'payroll_label',
+        'notes',
         'status',
         'staff_count',
         'total_amount',
