@@ -307,6 +307,29 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
         $this->showPayrollPreview = false;
     }
 
+    public function updateDraftDetails(): void
+    {
+        abort_unless(auth()->user()->can('payroll.process'), 403);
+        $this->validate([
+            'payrollLabel' => ['required', 'string', 'max:150'],
+            'payrollNotes' => ['nullable', 'string', 'max:5000'],
+        ]);
+
+        $run = PayrollRun::query()->findOrFail($this->reviewPayrollRunId);
+        if ($run->status !== 'draft') {
+            throw ValidationException::withMessages([
+                'payrollLabel' => 'Only draft payroll details can be edited.',
+            ]);
+        }
+
+        $run->update([
+            'payroll_label' => trim($this->payrollLabel),
+            'notes' => $this->payrollNotes !== '' ? trim($this->payrollNotes) : null,
+        ]);
+
+        session()->flash('success', 'Draft label and notes updated.');
+    }
+
     public function backToRunPayroll(): void
     {
         $this->activeTab = 'run';
@@ -472,7 +495,15 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
                     <div><span class="text-xs font-bold uppercase tracking-wide text-primary">Saved payroll review</span><h2 class="mt-1 text-xl font-extrabold text-accent">{{ $reviewRun->payroll_label ?: 'Payroll for '.$reviewRun->period_start->format('F Y') }}</h2><p class="mt-1 text-sm text-muted">{{ $reviewRun->period_start->format('F Y') }} · {{ $reviewRun->staff_count }} staff members</p></div>
                     <span class="rounded-full px-3 py-1 text-xs font-bold {{ $reviewRun->status === 'draft' ? 'bg-amber-50 text-amber-700' : 'bg-green-50 text-green-700' }}">{{ ucfirst($reviewRun->status) }}</span>
                 </div>
-                @if ($reviewRun->notes)<div class="rounded-xl border border-border bg-surface px-4 py-3"><p class="text-xs font-bold uppercase tracking-wide text-muted">Payroll notes</p><p class="mt-1 whitespace-pre-line text-sm text-accent">{{ $reviewRun->notes }}</p></div>@endif
+                @if ($reviewRun->status === 'draft')
+                    <div class="grid gap-4 rounded-xl border border-border bg-surface/50 p-4 sm:grid-cols-2">
+                        <div><label for="reviewPayrollLabel" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-muted">Payroll label</label><input id="reviewPayrollLabel" type="text" wire:model="payrollLabel" maxlength="150" class="w-full rounded-xl border-border bg-white px-3 py-2.5 text-sm text-accent focus:border-primary focus:ring-primary">@error('payrollLabel')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror</div>
+                        <div><label for="reviewPayrollNotes" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-muted">Notes (optional)</label><textarea id="reviewPayrollNotes" rows="2" wire:model="payrollNotes" maxlength="5000" class="w-full rounded-xl border-border bg-white px-3 py-2.5 text-sm text-accent focus:border-primary focus:ring-primary"></textarea>@error('payrollNotes')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror</div>
+                        <div class="sm:col-span-2"><button type="button" wire:click="updateDraftDetails" class="rounded-lg border border-border bg-white px-4 py-2 text-xs font-bold text-primary hover:bg-primary-light">Save label and notes</button></div>
+                    </div>
+                @elseif ($reviewRun->notes)
+                    <div class="rounded-xl border border-border bg-surface px-4 py-3"><p class="text-xs font-bold uppercase tracking-wide text-muted">Payroll notes</p><p class="mt-1 whitespace-pre-line text-sm text-accent">{{ $reviewRun->notes }}</p></div>
+                @endif
                 <div class="overflow-x-auto rounded-xl border border-border">
                     <table class="min-w-full divide-y divide-border text-sm">
                         <thead class="bg-surface text-left text-xs font-bold uppercase tracking-wide text-muted"><tr><th class="px-4 py-3">Staff member</th><th class="px-4 py-3">Structure</th><th class="px-4 py-3">Assigned</th><th class="px-4 py-3">Delivered</th><th class="px-4 py-3">Fixed salary</th><th class="px-4 py-3">Closed orders</th><th class="px-4 py-3">Commission rate</th><th class="px-4 py-3">Commission total</th><th class="px-4 py-3">Target bonus</th><th class="px-4 py-3">Total pay</th></tr></thead>
