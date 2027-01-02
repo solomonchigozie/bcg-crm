@@ -32,7 +32,7 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
 
         $this->editingUserId = $user->id;
         $this->editingUserIsSalesRep = $user->can('sales_rep.access');
-        $this->payment_type = $rate?->payment_type ?? 'commission';
+        $this->payment_type = $rate?->payment_type ?? ($this->editingUserIsSalesRep ? 'commission' : 'fixed');
         $this->monthly_salary = $rate?->monthly_salary !== null ? (string) $rate->monthly_salary : '';
         $this->commission_per_order = $rate?->commission_per_order !== null ? (string) $rate->commission_per_order : '';
         $this->showRateModal = true;
