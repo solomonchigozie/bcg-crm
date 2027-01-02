@@ -108,23 +108,27 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
 
     private function calculatePayrollRows(Carbon $periodStart, Carbon $periodEnd)
     {
-        return PayRate::query()->with('user.roles')->orderBy('user_id')->get()->map(function ($rate) use ($periodStart, $periodEnd) {
-            $assignedCount = Order::query()
-                ->where('assigned_user_id', $rate->user_id)
-                ->whereBetween('sales_assigned_at', [$periodStart->toDateTimeString(), $periodEnd->copy()->endOfDay()->toDateTimeString()])
-                ->count();
+        $rates = PayRate::query()->get()->keyBy('user_id');
 
-            $deliveredCount = Order::query()
-                ->where('assigned_user_id', $rate->user_id)
+        return User::query()->with('roles')->orderBy('name')->get()->map(function ($user) use ($rates, $periodStart, $periodEnd) {
+            $rate = $rates->get($user->id);
+
+            $assignedCount = $rate ? Order::query()
+                ->where('assigned_user_id', $user->id)
+                ->whereBetween('sales_assigned_at', [$periodStart->toDateTimeString(), $periodEnd->copy()->endOfDay()->toDateTimeString()])
+                ->count() : 0;
+
+            $deliveredCount = $rate ? Order::query()
+                ->where('assigned_user_id', $user->id)
                 ->where('status', 'DELIVERED')
                 ->whereNotNull('delivered_at')
                 ->whereBetween('delivered_at', [$periodStart->toDateTimeString(), $periodEnd->copy()->endOfDay()->toDateTimeString()])
-                ->count();
+                ->count() : 0;
 
             $commissionOrders = collect();
-            if (in_array($rate->payment_type, ['commission', 'fixed_commission'], true)) {
+            if ($rate && in_array($rate->payment_type, ['commission', 'fixed_commission'], true)) {
                 $commissionOrders = Order::query()
-                    ->where('assigned_user_id', $rate->user_id)
+                    ->where('assigned_user_id', $user->id)
                     ->where('status', 'DELIVERED')
                     ->where('remittance_status', 'remitted')
                     ->whereNotNull('remitted_at')
@@ -133,19 +137,19 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
                     ->get(['id']);
             }
 
-            $salary = in_array($rate->payment_type, ['fixed', 'fixed_commission', 'performance'], true)
+            $salary = $rate && in_array($rate->payment_type, ['fixed', 'fixed_commission', 'performance'], true)
                 ? (float) ($rate->monthly_salary ?? 0) : 0;
-            $commissionRate = (float) ($rate->commission_per_order ?? 0);
+            $commissionRate = (float) ($rate?->commission_per_order ?? 0);
             $commissionCount = $commissionOrders->count();
             $commissionAmount = $commissionCount * $commissionRate;
-            $target = $rate->delivery_target_count !== null ? (int) $rate->delivery_target_count : null;
-            $targetBonus = (float) ($rate->delivery_target_bonus ?? 0);
+            $target = $rate?->delivery_target_count !== null ? (int) $rate->delivery_target_count : null;
+            $targetBonus = (float) ($rate?->delivery_target_bonus ?? 0);
             $targetEarned = $target !== null && $target > 0 && $deliveredCount >= $target ? $targetBonus : 0;
             $total = $salary + $commissionAmount + $targetEarned;
 
             return [
                 'rate' => $rate,
-                'user' => $rate->user,
+                'user' => $user,
                 'assigned_orders_count' => $assignedCount,
                 'delivered_orders_count' => $deliveredCount,
                 'commission_orders_count' => $commissionCount,
@@ -244,7 +248,7 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
                 PayrollItem::query()->create([
                     'payroll_run_id' => $run->id,
                     'user_id' => $row['user']->id,
-                    'payment_type' => $row['rate']->payment_type,
+                    'payment_type' => $row['rate']?->payment_type ?? 'unconfigured',
                     'monthly_salary' => $row['monthly_salary'],
                     'commission_per_order' => $row['commission_per_order'],
                     'commission_orders_count' => $row['commission_orders_count'],
@@ -439,7 +443,7 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
                             @forelse ($previewRows as $row)
                                 <tr>
                                     <td class="whitespace-nowrap px-4 py-3"><div class="font-bold text-accent">{{ $row['user']?->name ?? 'Former staff member' }}</div><div class="text-xs text-muted">{{ $row['user']?->email }}</div></td>
-                                    <td class="whitespace-nowrap px-4 py-3 text-muted">{{ $row['rate']->paymentLabel() }}</td>
+                                    <td class="whitespace-nowrap px-4 py-3 text-muted">{{ $row['rate']?->paymentLabel() ?? 'No pay rate configured' }}</td>
                                     <td class="px-4 py-3 text-accent">{{ $row['assigned_orders_count'] }}</td>
                                     <td class="px-4 py-3 text-accent">{{ $row['delivered_orders_count'] }}</td>
                                     <td class="whitespace-nowrap px-4 py-3 text-accent">₦{{ number_format($row['monthly_salary'], 2) }}</td>
