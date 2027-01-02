@@ -109,6 +109,10 @@ Route::middleware(['auth'])->group(function () {
         ->middleware('can:customers.view')
         ->name('customers.show');
 
+    Route::livewire('/sales-representatives', 'sales-reps.index')
+        ->middleware('can:sales_reps.view')
+        ->name('sales-reps.index');
+
     Route::livewire('/inventory', 'inventory.index')
         ->middleware('can:inventory.view')
         ->name('inventory.index');
