@@ -12,6 +12,9 @@ class PayRate extends Model
         'payment_type',
         'monthly_salary',
         'commission_per_order',
+        'upsell_commission_per_sale',
+        'delivery_target_count',
+        'delivery_target_bonus',
         'updated_by',
     ];
 
@@ -20,6 +23,9 @@ class PayRate extends Model
         return [
             'monthly_salary' => 'decimal:2',
             'commission_per_order' => 'decimal:2',
+            'upsell_commission_per_sale' => 'decimal:2',
+            'delivery_target_count' => 'integer',
+            'delivery_target_bonus' => 'decimal:2',
         ];
     }
 
