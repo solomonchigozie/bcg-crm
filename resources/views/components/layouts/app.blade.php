@@ -158,23 +158,6 @@
                     </a>
                     @endcan
 
-                    {{-- Sales Representatives --}}
-                    @can('sales_reps.view')
-                    <a
-                        href="{{ route('sales-reps.index') }}"
-                        wire:navigate
-                        class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition
-                        {{ request()->routeIs('sales-reps.*')
-                            ? 'bg-primary-light text-primary-dark'
-                            : 'text-muted hover:bg-surface hover:text-accent' }}">
-                        <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                                d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm10 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
-                        </svg>
-                        <span>Sales Representatives</span>
-                    </a>
-                    @endcan
-
                     {{-- Remittance --}}
                     @can('remittance.view')
                     @php
@@ -589,7 +572,8 @@
     ========================== --}}
                 @if(
                 auth()->user()->can('users.view') ||
-                auth()->user()->can('roles.view')
+                auth()->user()->can('roles.view') ||
+                auth()->user()->can('sales_reps.view')
                 )
 
                 <p class="mb-2 mt-5 px-3 text-[11px] font-bold uppercase tracking-wider text-muted-light">
@@ -623,6 +607,23 @@
                     </a>
                     @endcan
 
+
+                    {{-- Sales Reps --}}
+                    @can('sales_reps.view')
+                    <a
+                        href="{{ route('sales-reps.index') }}"
+                        wire:navigate
+                        class="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition
+                        {{ request()->routeIs('sales-reps.*')
+                            ? 'bg-primary-light text-primary-dark'
+                            : 'text-muted hover:bg-surface hover:text-accent' }}">
+                        <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm10 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+                        </svg>
+                        <span>Sales Reps</span>
+                    </a>
+                    @endcan
 
                     {{-- Roles --}}
                     @can('roles.view')
