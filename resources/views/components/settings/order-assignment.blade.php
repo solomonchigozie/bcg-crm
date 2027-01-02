@@ -57,6 +57,10 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
         return $this->view([
             'roles' => Role::query()
                 ->where('guard_name', 'web')
+                ->whereHas('permissions', function ($query) {
+                    $query->where('name', 'sales_rep.access')
+                        ->where('guard_name', 'web');
+                })
                 ->orderBy('name')
                 ->get(),
         ]);
