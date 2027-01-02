@@ -65,7 +65,9 @@ new
 
                 if (! empty($validated['selectedPermissions'])) {
 
-                    $permissions = Permission::query()
+                    $descriptions = config('permission_descriptions', []);
+
+            $permissions = Permission::query()
                         ->where('guard_name', 'web')
                         ->whereIn('id', $validated['selectedPermissions'])
                         ->get();
@@ -91,6 +93,10 @@ new
                 ->where('guard_name', 'web')
                 ->orderBy('name')
                 ->get()
+                ->each(function ($permission) use ($descriptions) {
+                    $permission->description = $descriptions[$permission->name]
+                        ?? 'No description has been added for this permission yet.';
+                })
                 ->groupBy(function ($permission) {
                     return explode('.', $permission->name)[0];
                 });
@@ -245,8 +251,8 @@ new
                                     {{ $permission->name }}
                                 </span>
 
-                                <span class="mt-0.5 block text-xs text-muted">
-                                    {{ ucwords(str_replace('.', ' — ', $permission->name)) }}
+                                <span class="mt-1 block text-xs leading-5 text-muted">
+                                    {{ $permission->description }}
                                 </span>
                             </span>
 
