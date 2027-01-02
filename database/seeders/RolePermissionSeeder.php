@@ -92,7 +92,12 @@ class RolePermissionSeeder extends Seeder
             'guard_name' => 'web',
         ]);
 
-        $owner->syncPermissions(Permission::all());
+        // The Owner manages the sales team but is not itself a sales representative.
+        $owner->syncPermissions(
+            Permission::query()
+                ->where('name', '!=', 'sales_rep.access')
+                ->get()
+        );
 
         $staff->syncPermissions([
             'dashboard.view',
