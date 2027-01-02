@@ -12,6 +12,7 @@ class OrderAssignmentSetting extends Model
         'mode',
         'assignment_role_id',
         'last_assigned_user_id',
+        'assignment_strategy',
     ];
 
     public function assignmentRole(): BelongsTo
