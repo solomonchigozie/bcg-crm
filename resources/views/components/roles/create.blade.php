@@ -89,6 +89,8 @@ new
 
         public function render()
         {
+            $descriptions = config('permission_descriptions', []);
+
             $permissions = Permission::query()
                 ->where('guard_name', 'web')
                 ->orderBy('name')
