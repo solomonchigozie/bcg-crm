@@ -155,6 +155,12 @@ class OrderAssignmentService
                 ]);
             }
 
+            if (! $assignedUser->can('sales_rep.access')) {
+                throw ValidationException::withMessages([
+                    'assigned_user_id' => 'The selected user is not configured as a sales representative.',
+                ]);
+            }
+
             $order->update([
                 'assigned_user_id' => $assignedUser->id,
                 'sales_assigned_at' => now(),
@@ -229,6 +235,7 @@ class OrderAssignmentService
             }
 
             $users = User::query()
+                ->permission('sales_rep.access')
                 ->where('is_active', true)
                 ->whereHas('roles', function ($query) use ($settings) {
                     $query->where('roles.id', $settings->assignment_role_id);
