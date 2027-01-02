@@ -306,7 +306,7 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
                 'category_id' => $payrollCategory->id,
                 'type' => 'expense',
                 'amount' => $run->total_amount,
-                'transaction_date' => $processedAt->toDateString(),
+                'transaction_date' => $run->period_start->toDateString(),
                 'description' => $run->payroll_label ?: 'Payroll for '.$run->period_start->format('F Y'),
                 'reference' => 'PAYROLL-'.$run->id,
                 'notes' => 'Automatically recorded when payroll was processed. Period: '.$run->period_start->format('d M Y').' to '.$run->period_end->format('d M Y').'. Staff members: '.$run->staff_count.'.',
