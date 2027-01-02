@@ -39,4 +39,9 @@ class PayrollRun extends Model
     {
         return $this->belongsTo(User::class, 'processed_by');
     }
+
+    public function financeExpense(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(FinanceTransaction::class, 'payroll_run_id');
+    }
 }
