@@ -330,6 +330,49 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
         session()->flash('success', 'Draft label and notes updated.');
     }
 
+    public function refreshDraftCalculations(): void
+    {
+        abort_unless(auth()->user()->can('payroll.process'), 403);
+
+        DB::transaction(function () {
+            $run = PayrollRun::query()->whereKey($this->reviewPayrollRunId)->lockForUpdate()->firstOrFail();
+            if ($run->status !== 'draft') {
+                throw ValidationException::withMessages([
+                    'payrollLabel' => 'Only a draft payroll can have its calculations refreshed.',
+                ]);
+            }
+
+            $rows = $this->calculatePayrollRows($run->period_start->copy()->startOfMonth(), $run->period_end->copy()->endOfDay());
+            $run->items()->delete();
+
+            foreach ($rows as $row) {
+                PayrollItem::query()->create([
+                    'payroll_run_id' => $run->id,
+                    'user_id' => $row['user']->id,
+                    'payment_type' => $row['rate']?->payment_type ?? 'unconfigured',
+                    'monthly_salary' => $row['monthly_salary'],
+                    'commission_per_order' => $row['commission_per_order'],
+                    'commission_orders_count' => $row['commission_orders_count'],
+                    'commission_amount' => $row['commission_amount'],
+                    'assigned_orders_count' => $row['assigned_orders_count'],
+                    'delivered_orders_count' => $row['delivered_orders_count'],
+                    'delivery_target_count' => $row['delivery_target_count'],
+                    'delivery_target_bonus' => $row['delivery_target_bonus'],
+                    'delivery_target_bonus_earned' => $row['delivery_target_bonus_earned'],
+                    'total_amount' => $row['total_amount'],
+                    'commission_order_ids' => $row['commission_order_ids'],
+                ]);
+            }
+
+            $run->update([
+                'staff_count' => $rows->count(),
+                'total_amount' => (float) $rows->sum('total_amount'),
+            ]);
+        });
+
+        session()->flash('success', 'Draft calculations refreshed using the latest pay rates and order records.');
+    }
+
     public function backToRunPayroll(): void
     {
         $this->activeTab = 'run';
@@ -515,7 +558,7 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
                         <tfoot class="bg-surface"><tr><td colspan="9" class="px-4 py-4 text-right font-extrabold text-accent">Payroll total</td><td class="whitespace-nowrap px-4 py-4 font-extrabold text-primary">₦{{ number_format((float) $reviewRun->total_amount, 2) }}</td></tr></tfoot>
                     </table>
                 </div>
-                <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4"><p class="text-xs text-muted">This saved snapshot will not change when pay rates are edited later.</p><div class="flex gap-2"><button type="button" wire:click="backToRunPayroll" class="rounded-xl border border-border px-4 py-2.5 text-sm font-bold text-muted hover:bg-surface">Back</button>@if ($reviewRun->status === 'draft' && auth()->user()->can('payroll.process'))<button type="button" wire:click="processDraft({{ $reviewRun->id }})" wire:confirm="Process this saved payroll draft? This will finalise the payroll record." wire:loading.attr="disabled" class="rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white hover:bg-primary-dark disabled:opacity-50"><span wire:loading.remove wire:target="processDraft">Process Payroll</span><span wire:loading wire:target="processDraft">Processing...</span></button>@endif</div></div>
+                <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4"><p class="text-xs text-muted">This saved snapshot will not change when pay rates are edited later.</p><div class="flex gap-2"><button type="button" wire:click="backToRunPayroll" class="rounded-xl border border-border px-4 py-2.5 text-sm font-bold text-muted hover:bg-surface">Back</button>@if ($reviewRun->status === 'draft' && auth()->user()->can('payroll.process'))<button type="button" wire:click="refreshDraftCalculations" wire:confirm="Refresh this draft using the latest pay rates and order records? Current draft calculations will be replaced." wire:loading.attr="disabled" class="rounded-xl border border-border bg-white px-4 py-2.5 text-sm font-bold text-primary hover:bg-primary-light disabled:opacity-50"><span wire:loading.remove wire:target="refreshDraftCalculations">Refresh calculations</span><span wire:loading wire:target="refreshDraftCalculations">Refreshing...</span></button><button type="button" wire:click="processDraft({{ $reviewRun->id }})" wire:confirm="Process this saved payroll draft? This will finalise the payroll record." wire:loading.attr="disabled" class="rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white hover:bg-primary-dark disabled:opacity-50"><span wire:loading.remove wire:target="processDraft">Process Payroll</span><span wire:loading wire:target="processDraft">Processing...</span></button>@endif</div></div>
             </div>
         @else
             <div class="rounded-2xl border border-border bg-white p-8 text-center"><p class="font-bold text-accent">Payroll draft not found</p><button type="button" wire:click="backToRunPayroll" class="mt-3 text-sm font-bold text-primary">Return to Run Payroll</button></div>
