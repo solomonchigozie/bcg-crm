@@ -21,7 +21,6 @@ class Product extends Model
         'image',
         'description',
         'is_active',
-        'last_assigned_sales_rep_id',
     ];
 
     protected function casts(): array
