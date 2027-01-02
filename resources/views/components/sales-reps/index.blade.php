@@ -347,18 +347,21 @@ new
                                 <td class="whitespace-nowrap px-5 py-4 text-right text-sm font-semibold text-accent">{{ number_format((float) $rep->conversion_rate, 1) }}%</td>
                                 <td class="whitespace-nowrap px-5 py-4 text-right text-sm font-extrabold text-accent">₦{{ number_format((float) $rep->delivered_revenue, 2) }}</td>
                                 <td class="whitespace-nowrap px-5 py-4">
-                                    <div class="flex items-center justify-center gap-2">
-                                        @can('users.update')
-                                            <a href="{{ route('users.edit', $rep->id) }}" wire:navigate title="Edit {{ $rep->name }}" class="inline-flex h-9 items-center justify-center rounded-lg border border-border px-3 text-xs font-semibold text-accent transition hover:border-primary/30 hover:bg-primary-light hover:text-primary focus:outline-none focus:ring-2 focus:ring-primary/30">
-                                                Edit
-                                            </a>
-                                        @endcan
-                                        <a href="{{ route('sales-reps.show', $rep->id) }}" title="View {{ $rep->name }} performance" aria-label="View {{ $rep->name }} performance" class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted transition hover:bg-primary-light hover:text-primary focus:outline-none focus:ring-2 focus:ring-primary/30">
-                                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4" aria-hidden="true">
+                                    <div class="flex items-center justify-center gap-1.5">
+                                        <a href="{{ route('sales-reps.show', $rep->id) }}" title="View {{ $rep->name }} performance" aria-label="View {{ $rep->name }} performance" class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-primary transition hover:bg-primary-light focus:outline-none focus:ring-2 focus:ring-primary/30">
+                                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5" aria-hidden="true">
                                                 <path d="M2.5 12s3.5-7 9.5-7 9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z" />
                                                 <circle cx="12" cy="12" r="3" />
                                             </svg>
                                         </a>
+                                        @can('users.update')
+                                            <a href="{{ route('users.edit', $rep->id) }}" wire:navigate title="Edit {{ $rep->name }}" aria-label="Edit {{ $rep->name }}" class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-primary transition hover:bg-primary-light focus:outline-none focus:ring-2 focus:ring-primary/30">
+                                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5" aria-hidden="true">
+                                                    <path d="M12 20h9" />
+                                                    <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z" />
+                                                </svg>
+                                            </a>
+                                        @endcan
                                     </div>
                                 </td>
                             </tr>
