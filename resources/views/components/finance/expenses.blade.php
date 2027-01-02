@@ -70,6 +70,8 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
             ->where('type', 'expense')
             ->firstOrFail();
 
+        abort_unless($transaction->payroll_run_id === null, 403, 'Payroll-generated expenses must be managed from their payroll record.');
+
         $transaction->delete();
 
         session()->flash('success', 'Expense record deleted successfully.');
@@ -375,7 +377,9 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
                             <td class="px-5 py-4">
 
                                 <div class="flex justify-end gap-2">
-
+                                    @if ($transaction->payroll_run_id)
+                                        <span class="rounded-lg bg-primary-light px-3 py-1.5 text-xs font-semibold text-primary">Payroll-generated</span>
+                                    @else
                                     @can('finance.update')
                                         <a
                                             href="{{ route('finance.expenses.edit', $transaction) }}"
@@ -396,6 +400,7 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
                                             Delete
                                         </button>
                                     @endcan
+                                    @endif
 
                                 </div>
 
@@ -493,7 +498,9 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
                 </div>
 
                 <div class="mt-4 flex gap-2 border-t border-border pt-3">
-
+                    @if ($transaction->payroll_run_id)
+                        <span class="rounded-lg bg-primary-light px-3 py-2 text-xs font-semibold text-primary">Payroll-generated expense</span>
+                    @else
                     @can('finance.update')
                         <a
                             href="{{ route('finance.expenses.edit', $transaction) }}"
@@ -514,6 +521,7 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
                             Delete
                         </button>
                     @endcan
+                    @endif
 
                 </div>
 
