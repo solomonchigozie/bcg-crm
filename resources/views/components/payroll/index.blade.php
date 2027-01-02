@@ -1,9 +1,11 @@
 <?php
 
+use App\Models\FinanceCategory;
 use App\Models\Order;
 use App\Models\PayRate;
 use App\Models\PayrollRun;
 use App\Models\PayrollItem;
+use App\Models\FinanceTransaction;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -284,10 +286,32 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
                 ]);
             }
 
+            $processedAt = now();
+            $processorId = auth()->id();
+
             $run->update([
                 'status' => 'processed',
-                'processed_by' => auth()->id(),
-                'processed_at' => now(),
+                'processed_by' => $processorId,
+                'processed_at' => $processedAt,
+            ]);
+
+            $payrollCategory = FinanceCategory::query()->firstOrCreate(
+                ['name' => 'Payroll', 'type' => 'expense'],
+                [
+                    'description' => 'Payroll expenses generated from processed payroll runs.',
+                    'is_active' => true,
+                ]
+            );
+
+            $run->financeExpense()->firstOrCreate([], [
+                'category_id' => $payrollCategory->id,
+                'type' => 'expense',
+                'amount' => $run->total_amount,
+                'transaction_date' => $processedAt->toDateString(),
+                'description' => $run->payroll_label ?: 'Payroll for '.$run->period_start->format('F Y'),
+                'reference' => 'PAYROLL-'.$run->id,
+                'notes' => 'Automatically recorded when payroll was processed. Period: '.$run->period_start->format('d M Y').' to '.$run->period_end->format('d M Y').'. Staff members: '.$run->staff_count.'.',
+                'created_by' => $processorId,
             ]);
         });
 
@@ -393,7 +417,7 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
             : collect();
 
         $reviewRun = $this->reviewPayrollRunId
-            ? PayrollRun::query()->with(['items.user'])->find($this->reviewPayrollRunId)
+            ? PayrollRun::query()->with(['items.user', 'processor', 'financeExpense.category'])->find($this->reviewPayrollRunId)
             : null;
 
         return $this->view([
@@ -540,6 +564,27 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
                     <div><span class="text-xs font-bold uppercase tracking-wide text-primary">Saved payroll review</span><h2 class="mt-1 text-xl font-extrabold text-accent">{{ $reviewRun->payroll_label ?: 'Payroll for '.$reviewRun->period_start->format('F Y') }}</h2><p class="mt-1 text-sm text-muted">{{ $reviewRun->period_start->format('F Y') }} · {{ $reviewRun->staff_count }} staff members</p></div>
                     <span class="rounded-full px-3 py-1 text-xs font-bold {{ $reviewRun->status === 'draft' ? 'bg-amber-50 text-amber-700' : 'bg-green-50 text-green-700' }}">{{ ucfirst($reviewRun->status) }}</span>
                 </div>
+                @if ($reviewRun->status === 'processed')
+                    <div class="grid gap-3 rounded-xl border border-green-200 bg-green-50 p-4 sm:grid-cols-2">
+                        <div>
+                            <p class="text-xs font-bold uppercase tracking-wide text-green-800">Processed by</p>
+                            <p class="mt-1 text-sm font-bold text-green-900">{{ $reviewRun->processor?->name ?? 'Former or deleted user' }}</p>
+                        </div>
+                        <div>
+                            <p class="text-xs font-bold uppercase tracking-wide text-green-800">Processed on</p>
+                            <p class="mt-1 text-sm font-bold text-green-900">{{ $reviewRun->processed_at?->format('d M Y, h:i A') ?? 'Timestamp unavailable' }}</p>
+                        </div>
+                        <div class="sm:col-span-2 border-t border-green-200 pt-3">
+                            <p class="text-xs font-bold uppercase tracking-wide text-green-800">Finance expense</p>
+                            @if ($reviewRun->financeExpense)
+                                <p class="mt-1 text-sm font-semibold text-green-900">{{ $reviewRun->financeExpense->description }} · ₦{{ number_format((float) $reviewRun->financeExpense->amount, 2) }}</p>
+                                <p class="mt-0.5 text-xs text-green-800">Reference: {{ $reviewRun->financeExpense->reference }}</p>
+                            @else
+                                <p class="mt-1 text-sm font-semibold text-red-700">No linked payroll expense found. Please contact an administrator.</p>
+                            @endif
+                        </div>
+                    </div>
+                @endif
                 @if ($reviewRun->status === 'draft')
                     <div class="grid gap-4 rounded-xl border border-border bg-surface/50 p-4 sm:grid-cols-2">
                         <div><label for="reviewPayrollLabel" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-muted">Payroll label</label><input id="reviewPayrollLabel" type="text" wire:model="payrollLabel" maxlength="150" class="w-full rounded-xl border-border bg-white px-3 py-2.5 text-sm text-accent focus:border-primary focus:ring-primary">@error('payrollLabel')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror</div>
