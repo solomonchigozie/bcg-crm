@@ -182,6 +182,8 @@ new
                 'totalDeliveredOrders' => $totalDeliveredOrders,
                 'totalDeliveredRevenue' => $totalDeliveredRevenue,
                 'overallConversionRate' => $overallConversionRate,
+                'start' => $start,
+                'end' => $end,
                 'leaderboard' => $leaderboard,
                 'rows' => $rows,
             ]);
