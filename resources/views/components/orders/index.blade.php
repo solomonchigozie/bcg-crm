@@ -334,6 +334,7 @@ new
                 'offer',
                 'assignedTo',
                 'salesAssignedBy',
+                'statusHistory' => fn ($query) => $query->latest()->limit(1),
             ]);
 
             $this->applyOrderFilters($orders);
@@ -793,11 +794,24 @@ new
                             </p>
                         </td>
 
-                        {{-- Status --}}
+                        {{-- Status and time in current status --}}
                         <td class="whitespace-nowrap px-3 py-2.5">
+                            @php
+                                $latestStatusEntry = $order->statusHistory->first();
+                                $statusSince = $latestStatusEntry && $latestStatusEntry->status === $order->status
+                                    ? $latestStatusEntry->created_at
+                                    : $order->created_at;
+                                $daysInStatus = max(0, (int) $statusSince->diffInDays(now()));
+                                $statusAgeTitle = $latestStatusEntry && $latestStatusEntry->status === $order->status
+                                    ? 'In this status since ' . $statusSince->format('d M Y, h:i A')
+                                    : 'Estimated from order creation; no matching status history entry is available.';
+                            @endphp
                             <span class="inline-flex rounded-full px-2 py-1 text-[10px] font-bold {{ $statusClasses }}">
                                 {{ $order->statusLabel() }}
                             </span>
+                            <p title="{{ $statusAgeTitle }}" class="mt-1 text-[10px] font-semibold text-muted">
+                                {{ $daysInStatus }} {{ $daysInStatus === 1 ? 'day' : 'days' }} in status
+                            </p>
                         </td>
 
                         {{-- Source --}}
