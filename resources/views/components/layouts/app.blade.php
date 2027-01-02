@@ -104,7 +104,7 @@
                 {{-- =========================
          SALES
     ========================== --}}
-                @if(auth()->user()->can('orders.view') || auth()->user()->can('customers.view') || auth()->user()->can('remittance.view'))
+                @if(auth()->user()->can('orders.view') || auth()->user()->can('customers.view') || auth()->user()->can('remittance.view') || auth()->user()->can('sales_reps.view'))
                 <p class="mb-2 mt-5 px-3 text-[11px] font-bold uppercase tracking-wider text-muted-light">
                     Sales
                 </p>
