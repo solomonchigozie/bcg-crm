@@ -13,6 +13,7 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
     public string $activeTab = 'rates';
     public bool $showRateModal = false;
     public ?int $editingUserId = null;
+    public bool $editingUserIsSalesRep = false;
     public string $payment_type = 'commission';
     public string $monthly_salary = '';
     public string $commission_per_order = '';
@@ -30,6 +31,7 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
         $rate = PayRate::query()->where('user_id', $user->id)->first();
 
         $this->editingUserId = $user->id;
+        $this->editingUserIsSalesRep = $user->can('sales_rep.access');
         $this->payment_type = $rate?->payment_type ?? 'commission';
         $this->monthly_salary = $rate?->monthly_salary !== null ? (string) $rate->monthly_salary : '';
         $this->commission_per_order = $rate?->commission_per_order !== null ? (string) $rate->commission_per_order : '';
@@ -41,6 +43,7 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
     {
         $this->showRateModal = false;
         $this->editingUserId = null;
+        $this->editingUserIsSalesRep = false;
         $this->resetValidation();
     }
 
@@ -56,6 +59,13 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
             'monthly_salary.required_if' => 'Enter the monthly salary for this payment structure.',
             'commission_per_order.required_if' => 'Enter the commission earned for each qualifying order.',
         ]);
+
+        if (in_array($this->payment_type, ['commission', 'fixed_commission'], true)
+            && ! User::query()->findOrFail($this->editingUserId)->can('sales_rep.access')) {
+            throw ValidationException::withMessages([
+                'payment_type' => 'Commission-based pay is only available to sales representatives.',
+            ]);
+        }
 
         PayRate::query()->updateOrCreate(
             ['user_id' => $this->editingUserId],
@@ -337,8 +347,11 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
                                 </tr>
                             @endif
                         @empty
-                            <tr><td colspan="5" class="px-4 py-8 text-center text-muted">Set staff pay rates before running payroll.</td></tr>
+                            <tr><td colspan="5" class="px-4 py-8 text-center text-muted">No staff users found.</td></tr>
                         @endforelse
+                        @if ($configuredCount === 0)
+                            <tr><td colspan="5" class="px-4 py-8 text-center text-muted">Set staff pay rates before running payroll.</td></tr>
+                        @endif
                     </tbody>
                 </table>
             </div>
@@ -413,9 +426,13 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
                     <div>
                         <label for="payment_type" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-muted">Payment structure</label>
                         <select id="payment_type" wire:model.live="payment_type" class="w-full rounded-xl border-border bg-white px-3 py-2.5 text-sm text-accent focus:border-primary focus:ring-primary">
-                            <option value="commission">Commission only</option>
-                            <option value="fixed">Fixed monthly salary</option>
-                            <option value="fixed_commission">Fixed salary + commission</option>
+                            @if ($editingUserIsSalesRep)
+                                <option value="commission">Commission only</option>
+                                <option value="fixed">Fixed monthly salary</option>
+                                <option value="fixed_commission">Fixed salary + commission</option>
+                            @else
+                                <option value="fixed">Fixed monthly salary</option>
+                            @endif
                             <option value="performance" disabled>Fixed salary + performance bonus — In progress</option>
                         </select>
                         <p class="mt-1.5 text-xs text-muted">Performance bonuses, including upsell and delivery-target bonuses, will be added in a later phase.</p>
