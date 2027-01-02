@@ -1,13 +1,13 @@
 <?php
 
-use App\\Models\\Order;
-use App\\Models\\User;
-use Carbon\\Carbon;
-use Illuminate\\Database\\Query\\Builder;
-use Illuminate\\Support\\Facades\\DB;
-use Livewire\\Attributes\\Layout;
-use Livewire\\Component;
-use Livewire\\WithPagination;
+use App\Models\Order;
+use App\Models\User;
+use Carbon\Carbon;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
+use Livewire\Attributes\Layout;
+use Livewire\Component;
+use Livewire\WithPagination;
 
 new
     #[Layout('components.layouts.app')]
@@ -95,11 +95,11 @@ new
                 $end = Carbon::createFromFormat('!Y-m-d', $this->endDate);
 
                 if (! $start || ! $end || $end->lt($start)) {
-                    throw new \\InvalidArgumentException();
+                    throw new \InvalidArgumentException();
                 }
 
                 return [$start->startOfDay(), $end->endOfDay()];
-            } catch (\\Throwable) {
+            } catch (\Throwable) {
                 return [now()->startOfMonth(), now()->endOfDay()];
             }
         }
