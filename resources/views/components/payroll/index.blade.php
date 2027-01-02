@@ -565,7 +565,7 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
         @else
             <div class="rounded-2xl border border-border bg-white p-8 text-center"><p class="font-bold text-accent">Payroll draft not found</p><button type="button" wire:click="backToRunPayroll" class="mt-3 text-sm font-bold text-primary">Return to Run Payroll</button></div>
         @endif
-    @else
+    @elseif ($activeTab === 'history')
         <div class="overflow-hidden rounded-2xl border border-border bg-white shadow-card">
             <div class="border-b border-border px-5 py-4"><h2 class="font-bold text-accent">Payroll History</h2><p class="mt-1 text-xs text-muted">Saved drafts and processed payroll records.</p></div>
             @forelse ($payrollRuns as $run)
