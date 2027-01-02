@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'reference',
     'notes',
     'created_by',
+    'payroll_run_id',
 ])]
 class FinanceTransaction extends Model
 {
@@ -43,6 +44,11 @@ class FinanceTransaction extends Model
             User::class,
             'created_by'
         );
+    }
+
+    public function payrollRun(): BelongsTo
+    {
+        return $this->belongsTo(PayrollRun::class, 'payroll_run_id');
     }
 
     public function isIncome(): bool
