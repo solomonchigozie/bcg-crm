@@ -348,7 +348,10 @@ new
                                 <td class="whitespace-nowrap px-5 py-4 text-right text-sm font-extrabold text-accent">₦{{ number_format((float) $rep->delivered_revenue, 2) }}</td>
                                 <td class="whitespace-nowrap px-5 py-4 text-center">
                                     <a href="{{ route('sales-reps.show', $rep->id) }}" title="View {{ $rep->name }} performance" aria-label="View {{ $rep->name }} performance" class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted transition hover:bg-primary-light hover:text-primary focus:outline-none focus:ring-2 focus:ring-primary/30">
-                                        <x-lucide-eye class="h-4 w-4" />
+                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4" aria-hidden="true">
+                                            <path d="M2.5 12s3.5-7 9.5-7 9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z" />
+                                            <circle cx="12" cy="12" r="3" />
+                                        </svg>
                                     </a>
                                 </td>
                             </tr>
