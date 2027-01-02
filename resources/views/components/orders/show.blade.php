@@ -2148,8 +2148,10 @@ default => 'bg-gray-100 text-gray-600',
                             <p class="mt-1 text-sm leading-5 text-primary-dark/80">
                                 The selected staff member will become responsible for processing this order.
                                 Only active users with the
+                                <span class="font-semibold">sales_rep.access</span>
+                                and
                                 <span class="font-semibold">orders.process</span>
-                                permission are available.
+                                permissions are available.
                             </p>
 
                         </div>
