@@ -13,6 +13,9 @@ class RolePermissionSeeder extends Seeder
         $permissions = [
             'dashboard.view',
 
+            'sales_rep.access',
+            'sales_reps.view',
+
             'orders.view',
             'orders.create',
             'orders.update',
