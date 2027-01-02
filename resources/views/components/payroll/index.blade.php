@@ -25,6 +25,7 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
 
     public function openRateModal(int $userId): void
     {
+        abort_unless(auth()->user()->can('payroll.rates.manage'), 403);
         $user = User::query()->findOrFail($userId);
         $rate = PayRate::query()->where('user_id', $user->id)->first();
 
@@ -45,6 +46,7 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
 
     public function saveRate(): void
     {
+        abort_unless(auth()->user()->can('payroll.rates.manage'), 403);
         $this->validate([
             'editingUserId' => ['required', 'integer', 'exists:users,id'],
             'payment_type' => ['required', 'in:commission,fixed,fixed_commission'],
@@ -73,6 +75,7 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
 
     public function runPayroll(): void
     {
+        abort_unless(auth()->user()->can('payroll.process'), 403);
         $this->validate([
             'payrollMonth' => ['required', 'date_format:Y-m'],
         ]);
@@ -284,9 +287,13 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
                                     {{ $rate?->updated_at?->format('d M Y, h:i A') ?? '—' }}
                                 </td>
                                 <td class="whitespace-nowrap px-5 py-4 text-right">
+                                    @can('payroll.rates.manage')
                                     <button type="button" wire:click="openRateModal({{ $user->id }})" class="rounded-lg border border-border bg-white px-3 py-2 text-xs font-bold text-primary transition hover:bg-primary-light">
                                         {{ $rate ? 'Edit rate' : 'Set rate' }}
                                     </button>
+                                    @else
+                                    <span class="text-xs text-muted">View only</span>
+                                    @endcan
                                 </td>
                             </tr>
                         @empty
@@ -338,10 +345,14 @@ new #[Layout('components.layouts.app')] class extends \Livewire\Component {
 
             <div class="mt-5 flex flex-col gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
                 <p class="text-xs text-muted">Processing creates a permanent payroll snapshot for this month. A month can only be processed once.</p>
+                @can('payroll.process')
                 <button type="button" wire:click="runPayroll" wire:confirm="Process payroll for this month? This creates a permanent payroll record." wire:loading.attr="disabled" class="inline-flex items-center justify-center rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-primary-dark disabled:opacity-50">
                     <span wire:loading.remove wire:target="runPayroll">Process Payroll</span>
                     <span wire:loading wire:target="runPayroll">Processing...</span>
                 </button>
+                @else
+                    <span class="text-xs font-semibold text-muted">You do not have permission to process payroll.</span>
+                @endcan
             </div>
         </div>
     @else
